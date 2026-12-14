@@ -44,8 +44,10 @@ public final class ObservationSpan implements AutoCloseable {
     private final Context context;
     private final Definitions.Signal definition;
     private final boolean captureA2aPayloads;
+    private final boolean owned;
     private final AtomicBoolean ended = new AtomicBoolean();
-    ObservationSpan(Span span, Context parent, Definitions.Signal definition, boolean captureA2aPayloads) { this.span = span; this.context = parent.with(span); this.definition = definition; this.captureA2aPayloads = captureA2aPayloads; }
+    ObservationSpan(Span span, Context parent, Definitions.Signal definition, boolean captureA2aPayloads) { this(span, parent, definition, captureA2aPayloads, true); }
+    ObservationSpan(Span span, Context parent, Definitions.Signal definition, boolean captureA2aPayloads, boolean owned) { this.span = span; this.context = parent.with(span); this.definition = definition; this.captureA2aPayloads = captureA2aPayloads; this.owned = owned; }
     static ObservationSpan noop() { return new ObservationSpan(Span.getInvalid(), Context.root(), null, false); }
     /** Adds configured attributes to this span. Invalid attributes are discarded. */
     public void attributes(Map<String, ?> attrs) {
@@ -72,7 +74,7 @@ public final class ObservationSpan implements AutoCloseable {
     /** Makes this span's context current until the returned scope is closed. */
     public Scope makeCurrent() { return context().makeCurrent(); }
     Context context() { return definition == null ? Context.current() : context; }
-    @Override public void close() { if (ended.compareAndSet(false, true)) span.end(); }
+    @Override public void close() { if (owned && ended.compareAndSet(false, true)) span.end(); }
     /** Ends this span. Calling it more than once has no effect. */
     public void end() { close(); }
 }

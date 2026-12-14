@@ -82,11 +82,30 @@ public final class Observability {
         try {
             Definitions.Signal extension = AttributesConverter.selectOptionalSignal(attributes, Definitions.SPANS);
             Definitions.Signal definition = Definitions.span(name, extension);
-            span.setAllAttributes(AttributesConverter.convertSignal(attributes, 'S', definition, false));
+            span.setAllAttributes(AttributesConverter.removeA2aPayloads(
+                    AttributesConverter.convertSignal(attributes, 'S', definition, false), captureA2aPayloads));
             return true;
         } catch (RuntimeException error) {
             DIAGNOSTICS.warning("A2A span attributes rejected");
             return false;
+        }
+    }
+    /**
+     * Borrows a recording A2A span for APIs that require an ObservationSpan.
+     * Closing the returned handle never ends the underlying span. The owner controls
+     * its lifetime, so attributes written after the owner ends it cannot be exported.
+     * Returns null if the span or signal is unavailable.
+     */
+    public ObservationSpan borrowA2ASpan(Span span, String name, Map<String, ?> attributes) {
+        if (!enabled.get() || span == null || !span.isRecording() || name == null
+                || !Definitions.A2A_SPAN_NAMES.contains(name)) return null;
+        try {
+            Definitions.Signal extension = AttributesConverter.selectOptionalSignal(attributes, Definitions.SPANS);
+            Definitions.Signal definition = Definitions.span(name, extension);
+            return new ObservationSpan(span, Context.current(), definition, captureA2aPayloads, false);
+        } catch (RuntimeException error) {
+            DIAGNOSTICS.warning("A2A span handle rejected");
+            return null;
         }
     }
     /**

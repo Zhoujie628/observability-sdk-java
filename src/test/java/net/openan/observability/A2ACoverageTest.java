@@ -37,6 +37,23 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 class A2ACoverageTest {
+    @Test void borrowedSpanDoesNotEndItsOwner() {
+        var exporter = InMemorySpanExporter.create();
+        try (var sdk = OpenTelemetrySdk.builder().setTracerProvider(SdkTracerProvider.builder()
+                .addSpanProcessor(SimpleSpanProcessor.create(exporter)).build()).build()) {
+            var observe = new Observability(sdk);
+            var span = sdk.getTracer("official").spanBuilder("SendMessage").startSpan();
+            var borrowed = observe.borrowA2ASpan(span, "SendMessage", Map.of("extension.name", "task-t"));
+            assertNotNull(borrowed);
+            borrowed.attributes(Map.of("extension.name", "task-t"));
+            borrowed.close();
+            assertTrue(span.isRecording());
+            assertTrue(exporter.getFinishedSpanItems().isEmpty());
+            span.end();
+            assertNull(observe.borrowA2ASpan(span, "SendMessage", Map.of()));
+            assertEquals(1, exporter.getFinishedSpanItems().size());
+        }
+    }
     @Test void enrichesExternalSpanWithoutOwningItsLifecycle() {
         var spans = InMemorySpanExporter.create();
         try (var sdk = tracingSdk(spans)) {
