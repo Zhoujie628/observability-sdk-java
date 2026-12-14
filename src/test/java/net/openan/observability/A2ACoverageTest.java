@@ -37,6 +37,22 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 class A2ACoverageTest {
+    @Test void cancellationContextMarksOnlyServerStreamEnd() {
+        var exporter = InMemorySpanExporter.create();
+        try (var provider = SdkTracerProvider.builder().addSpanProcessor(new A2AStreamCancellation())
+                .addSpanProcessor(SimpleSpanProcessor.create(exporter)).build()) {
+            try (var scope = A2AStreamCancellation.makeCurrent()) {
+                provider.get("official").spanBuilder("SendStreamingMessage-end")
+                    .setSpanKind(io.opentelemetry.api.trace.SpanKind.SERVER).startSpan().end();
+                provider.get("official").spanBuilder("unrelated")
+                    .setSpanKind(io.opentelemetry.api.trace.SpanKind.SERVER).startSpan().end();
+            }
+            var finished = exporter.getFinishedSpanItems();
+            assertEquals(Boolean.TRUE, finished.get(0).getAttributes()
+                .get(AttributeKey.booleanKey("a2a.stream.cancelled")));
+            assertNull(finished.get(1).getAttributes().get(AttributeKey.booleanKey("a2a.stream.cancelled")));
+        }
+    }
     @Test void borrowedSpanDoesNotEndItsOwner() {
         var exporter = InMemorySpanExporter.create();
         try (var sdk = OpenTelemetrySdk.builder().setTracerProvider(SdkTracerProvider.builder()

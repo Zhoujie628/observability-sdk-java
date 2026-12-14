@@ -49,6 +49,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class Observability {
     private static final java.util.logging.Logger DIAGNOSTICS = java.util.logging.Logger.getLogger(Observability.class.getName());
     private final Tracer tracer;
+    private final OpenTelemetry openTelemetry;
     private final Logger logger;
     private final Map<String, DoubleHistogram> histograms = new HashMap<>();
     private final Map<String, LongCounter> counters = new HashMap<>();
@@ -60,11 +61,18 @@ public final class Observability {
     Observability(OpenTelemetry otel, AtomicBoolean enabled, boolean captureA2aPayloads) {
         this.enabled = enabled;
         this.captureA2aPayloads = captureA2aPayloads;
+        this.openTelemetry = otel;
         tracer = otel.getTracer("a2at.observability");
         logger = otel.getLogsBridge().get("a2at.observability");
         Meter meter = otel.getMeter("a2at.observability");
         Definitions.METRICS.forEach((name, metric) -> registerMetric(meter, metric.name(), metric));
     }
+    /** Returns the provider used by this facade for third-party instrumentation.
+     * Third-party instrumentation controls its own enablement and lifecycle.
+     */
+    public OpenTelemetry openTelemetry() { return openTelemetry; }
+    /** Returns whether the facade is currently enabled. */
+    public boolean isEnabled() { return enabled.get(); }
     private void registerMetric(Meter meter, String name, Definitions.Metric metric) {
         if (metric.histogram()) histograms.put(name, meter.histogramBuilder(name).setUnit(metric.unit()).build());
         else counters.put(name, meter.counterBuilder(name).setUnit(metric.unit()).build());
