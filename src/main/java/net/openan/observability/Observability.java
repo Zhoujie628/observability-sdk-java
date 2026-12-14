@@ -70,6 +70,26 @@ public final class Observability {
         else counters.put(name, meter.counterBuilder(name).setUnit(metric.unit()).build());
     }
     /**
+     * Adds configured A2A and A2A-T attributes to an existing recording span.
+     * The caller supplies the span belonging to the operation and owns its lifecycle.
+     * This method neither creates nor ends a span.
+     *
+     * @return true when conversion and the write succeeded; unconfigured attributes may be discarded
+     */
+    public boolean enrichA2ASpan(Span span, String name, Map<String, ?> attributes) {
+        if (!enabled.get() || span == null || !span.isRecording() || name == null
+                || !Definitions.A2A_SPAN_NAMES.contains(name)) return false;
+        try {
+            Definitions.Signal extension = AttributesConverter.selectOptionalSignal(attributes, Definitions.SPANS);
+            Definitions.Signal definition = Definitions.span(name, extension);
+            span.setAllAttributes(AttributesConverter.convertSignal(attributes, 'S', definition, false));
+            return true;
+        } catch (RuntimeException error) {
+            DIAGNOSTICS.warning("A2A span attributes rejected");
+            return false;
+        }
+    }
+    /**
      * Starts a trace span with the current context as its parent.
      *
      * @return a span handle; it is safe to close even when the requested signal is rejected

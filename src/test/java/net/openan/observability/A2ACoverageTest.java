@@ -37,6 +37,23 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 class A2ACoverageTest {
+    @Test void enrichesExternalSpanWithoutOwningItsLifecycle() {
+        var spans = InMemorySpanExporter.create();
+        try (var sdk = tracingSdk(spans)) {
+            var observe = new Observability(sdk);
+            var external = sdk.getTracer("official-a2a").spanBuilder("SendMessage").startSpan();
+            assertTrue(observe.enrichA2ASpan(external, "SendMessage", Map.of(
+                "extension.name", "notification-t", "notification.topic", "complaint.update")));
+            assertTrue(external.isRecording());
+            assertEquals(0, spans.getFinishedSpanItems().size());
+            assertFalse(observe.enrichA2ASpan(external, "unknown", Map.of()));
+            external.end();
+            assertFalse(observe.enrichA2ASpan(external, "SendMessage", Map.of()));
+            assertEquals(1, spans.getFinishedSpanItems().size());
+            assertEquals("complaint.update", spans.getFinishedSpanItems().get(0).getAttributes()
+                .get(AttributeKey.stringKey("gen_ai.agent.a2at.notification.topic")));
+        }
+    }
     @Test void acceptsListedOperationsWithTheirKinds() {
         var spans = InMemorySpanExporter.create();
         try (var sdk = tracingSdk(spans)) {
