@@ -40,6 +40,19 @@ import org.a2aproject.sdk.spec.TaskQueryParams;
 import org.junit.jupiter.api.Test;
 
 class ObservedRequestHandlerTest {
+    @Test void serverResponseCanEnrichBorrowedOfficialSpan() {
+        var exporter = InMemorySpanExporter.create();
+        try (var sdk = OpenTelemetrySdk.builder().setTracerProvider(SdkTracerProvider.builder()
+                .addSpanProcessor(SimpleSpanProcessor.create(exporter)).build()).build()) {
+            var handler = A2AServerSpanEnricher.wrap(delegate((method, args) -> null), new Observability(sdk),
+                (name, request) -> Map.of(), (name, request, response, span) -> span.attributes(Map.of("task_id", "task-1")));
+            var span = sdk.getTracer("official").spanBuilder("SendMessage").setSpanKind(SpanKind.SERVER).startSpan();
+            try (var scope = span.makeCurrent()) { handler.onMessageSend(null, null); }
+            span.end();
+            assertEquals("task-1", exporter.getFinishedSpanItems().get(0).getAttributes()
+                .get(AttributeKey.stringKey("gen_ai.agent.a2a.task_id")));
+        }
+    }
     @Test void synchronousCompletionDuringCancelIsRecordedAsCancellation() {
         var exporter = InMemorySpanExporter.create();
         try (var sdk = OpenTelemetrySdk.builder().setTracerProvider(SdkTracerProvider.builder()

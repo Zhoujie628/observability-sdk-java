@@ -59,6 +59,20 @@ import org.a2aproject.sdk.spec.TextPart;
 import org.junit.jupiter.api.Test;
 
 class ObservedClientTransportTest {
+    @Test void enrichesSynchronousResponseWithinOfficialSpan() {
+        try (var fixture = new Fixture()) {
+            var request = request();
+            var client = net.openan.observability.a2a.A2AClientSpanEnricher.wrap(
+                transport((method, args) -> request.message()), fixture.observe, (operation, payload) -> Map.of(),
+                (operation, payload, response, span) -> { span.attributes(Map.of("response", "synthetic")); span.close(); });
+            var official = fixture.sdk.getTracer("official").spanBuilder("SendMessage").startSpan();
+            try (var scope = official.makeCurrent()) { assertSame(request.message(), client.sendMessage(request, null)); }
+            assertTrue(official.isRecording());
+            official.end();
+            assertEquals("synthetic", fixture.span("SendMessage").getAttributes()
+                .get(AttributeKey.stringKey("gen_ai.agent.a2a.response")));
+        }
+    }
     @Test void enrichesOfficialEntryWithoutCreatingOrEndingSpan() {
         try (var fixture = new Fixture()) {
             var request = request();

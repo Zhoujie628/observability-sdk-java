@@ -42,6 +42,13 @@ public final class A2AServerSpanEnricher {
      */
     public static RequestHandler wrap(RequestHandler delegate, Observability observe,
             BiFunction<String, Object, Map<String, ?>> attributes) {
+        return wrap(delegate, observe, attributes, null);
+    }
+
+    /** Also reports synchronous responses while the official server span is current. */
+    public static RequestHandler wrap(RequestHandler delegate, Observability observe,
+            BiFunction<String, Object, Map<String, ?>> attributes,
+            ObservedClientTransport.ResponseObserver responseObserver) {
         Objects.requireNonNull(delegate, "delegate");
         Objects.requireNonNull(observe, "observe");
         Objects.requireNonNull(attributes, "attributes");
@@ -64,7 +71,12 @@ public final class A2AServerSpanEnricher {
                         }
                     }
                     try (var scope = borrowed == null ? null : ObservedRequestHandler.bindServerSpan(borrowed)) {
-                        return method.invoke(delegate, args);
+                        Object response = method.invoke(delegate, args);
+                        if ("SendMessage".equals(operation) && borrowed != null && responseObserver != null) {
+                            try { responseObserver.onResponse(operation, args[0], response, borrowed); }
+                            catch (RuntimeException error) { LOG.warning("A2A response enrichment failed"); }
+                        }
+                        return response;
                     } catch (InvocationTargetException error) {
                         throw error.getCause();
                     }
