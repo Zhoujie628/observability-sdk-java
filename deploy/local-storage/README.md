@@ -35,7 +35,7 @@ docker compose ps
 
 Grafana, OpenSearch Dashboards, Langfuse, and the observability Portal are not included in this Compose stack. Thanos Query connects only to the Sidecar; this stack has no Store Gateway to query historical blocks from the object store.
 
-Prometheus retains samples for 48 hours. Prometheus, Thanos object-store, and OpenSearch data live in named Docker volumes and survive a normal Compose stop.
+Prometheus retains samples for one year. Prometheus, Thanos object-store, and OpenSearch data live in named Docker volumes and survive a normal Compose stop.
 
 ## Exponential histograms
 
