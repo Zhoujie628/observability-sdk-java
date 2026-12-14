@@ -49,6 +49,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class Observability {
     private static final java.util.logging.Logger DIAGNOSTICS = java.util.logging.Logger.getLogger(Observability.class.getName());
     private final Tracer tracer;
+    private final OpenTelemetry openTelemetry;
     private final Logger logger;
     private final Map<String, DoubleHistogram> histograms = new HashMap<>();
     private final Map<String, LongCounter> counters = new HashMap<>();
@@ -60,14 +61,60 @@ public final class Observability {
     Observability(OpenTelemetry otel, AtomicBoolean enabled, boolean captureA2aPayloads) {
         this.enabled = enabled;
         this.captureA2aPayloads = captureA2aPayloads;
+        this.openTelemetry = otel;
         tracer = otel.getTracer("a2at.observability");
         logger = otel.getLogsBridge().get("a2at.observability");
         Meter meter = otel.getMeter("a2at.observability");
         Definitions.METRICS.forEach((name, metric) -> registerMetric(meter, metric.name(), metric));
     }
+    /** Returns the provider used by this facade for third-party instrumentation.
+     * Third-party instrumentation controls its own enablement and lifecycle.
+     */
+    public OpenTelemetry openTelemetry() { return openTelemetry; }
+    /** Returns whether the facade is currently enabled. */
+    public boolean isEnabled() { return enabled.get(); }
     private void registerMetric(Meter meter, String name, Definitions.Metric metric) {
         if (metric.histogram()) histograms.put(name, meter.histogramBuilder(name).setUnit(metric.unit()).build());
         else counters.put(name, meter.counterBuilder(name).setUnit(metric.unit()).build());
+    }
+    /**
+     * Adds configured A2A and A2A-T attributes to an existing recording span.
+     * The caller supplies the span belonging to the operation and owns its lifecycle.
+     * This method neither creates nor ends a span.
+     *
+     * @return true when conversion and the write succeeded; unconfigured attributes may be discarded
+     */
+    public boolean enrichA2ASpan(Span span, String name, Map<String, ?> attributes) {
+        if (!enabled.get() || span == null || !span.isRecording() || name == null
+                || !Definitions.A2A_SPAN_NAMES.contains(name)) return false;
+        try {
+            Definitions.Signal extension = AttributesConverter.selectOptionalSignal(attributes, Definitions.SPANS);
+            Definitions.Signal definition = Definitions.span(name, extension);
+            span.setAllAttributes(AttributesConverter.removeA2aPayloads(
+                    AttributesConverter.convertSignal(attributes, 'S', definition, false), captureA2aPayloads));
+            return true;
+        } catch (RuntimeException error) {
+            DIAGNOSTICS.warning("A2A span attributes rejected");
+            return false;
+        }
+    }
+    /**
+     * Borrows a recording A2A span for APIs that require an ObservationSpan.
+     * Closing the returned handle never ends the underlying span. The owner controls
+     * its lifetime, so attributes written after the owner ends it cannot be exported.
+     * Returns null if the span or signal is unavailable.
+     */
+    public ObservationSpan borrowA2ASpan(Span span, String name, Map<String, ?> attributes) {
+        if (!enabled.get() || span == null || !span.isRecording() || name == null
+                || !Definitions.A2A_SPAN_NAMES.contains(name)) return null;
+        try {
+            Definitions.Signal extension = AttributesConverter.selectOptionalSignal(attributes, Definitions.SPANS);
+            Definitions.Signal definition = Definitions.span(name, extension);
+            return new ObservationSpan(span, Context.current(), definition, captureA2aPayloads, false);
+        } catch (RuntimeException error) {
+            DIAGNOSTICS.warning("A2A span handle rejected");
+            return null;
+        }
     }
     /**
      * Starts a trace span with the current context as its parent.

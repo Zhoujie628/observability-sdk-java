@@ -37,6 +37,56 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 class A2ACoverageTest {
+    @Test void cancellationContextMarksOnlyServerStreamEnd() {
+        var exporter = InMemorySpanExporter.create();
+        try (var provider = SdkTracerProvider.builder().addSpanProcessor(new A2AStreamCancellation())
+                .addSpanProcessor(SimpleSpanProcessor.create(exporter)).build()) {
+            try (var scope = A2AStreamCancellation.makeCurrent()) {
+                provider.get("official").spanBuilder("SendStreamingMessage-end")
+                    .setSpanKind(io.opentelemetry.api.trace.SpanKind.SERVER).startSpan().end();
+                provider.get("official").spanBuilder("unrelated")
+                    .setSpanKind(io.opentelemetry.api.trace.SpanKind.SERVER).startSpan().end();
+            }
+            var finished = exporter.getFinishedSpanItems();
+            assertEquals(Boolean.TRUE, finished.get(0).getAttributes()
+                .get(AttributeKey.booleanKey("a2a.stream.cancelled")));
+            assertNull(finished.get(1).getAttributes().get(AttributeKey.booleanKey("a2a.stream.cancelled")));
+        }
+    }
+    @Test void borrowedSpanDoesNotEndItsOwner() {
+        var exporter = InMemorySpanExporter.create();
+        try (var sdk = OpenTelemetrySdk.builder().setTracerProvider(SdkTracerProvider.builder()
+                .addSpanProcessor(SimpleSpanProcessor.create(exporter)).build()).build()) {
+            var observe = new Observability(sdk);
+            var span = sdk.getTracer("official").spanBuilder("SendMessage").startSpan();
+            var borrowed = observe.borrowA2ASpan(span, "SendMessage", Map.of("extension.name", "task-t"));
+            assertNotNull(borrowed);
+            borrowed.attributes(Map.of("extension.name", "task-t"));
+            borrowed.close();
+            assertTrue(span.isRecording());
+            assertTrue(exporter.getFinishedSpanItems().isEmpty());
+            span.end();
+            assertNull(observe.borrowA2ASpan(span, "SendMessage", Map.of()));
+            assertEquals(1, exporter.getFinishedSpanItems().size());
+        }
+    }
+    @Test void enrichesExternalSpanWithoutOwningItsLifecycle() {
+        var spans = InMemorySpanExporter.create();
+        try (var sdk = tracingSdk(spans)) {
+            var observe = new Observability(sdk);
+            var external = sdk.getTracer("official-a2a").spanBuilder("SendMessage").startSpan();
+            assertTrue(observe.enrichA2ASpan(external, "SendMessage", Map.of(
+                "extension.name", "notification-t", "notification.topic", "complaint.update")));
+            assertTrue(external.isRecording());
+            assertEquals(0, spans.getFinishedSpanItems().size());
+            assertFalse(observe.enrichA2ASpan(external, "unknown", Map.of()));
+            external.end();
+            assertFalse(observe.enrichA2ASpan(external, "SendMessage", Map.of()));
+            assertEquals(1, spans.getFinishedSpanItems().size());
+            assertEquals("complaint.update", spans.getFinishedSpanItems().get(0).getAttributes()
+                .get(AttributeKey.stringKey("gen_ai.agent.a2at.notification.topic")));
+        }
+    }
     @Test void acceptsListedOperationsWithTheirKinds() {
         var spans = InMemorySpanExporter.create();
         try (var sdk = tracingSdk(spans)) {

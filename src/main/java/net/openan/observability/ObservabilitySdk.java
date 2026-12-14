@@ -167,6 +167,7 @@ public final class ObservabilitySdk implements AutoCloseable {
             .build();
         SdkTracerProvider tracer = SdkTracerProvider.builder()
             .setResource(resource)
+            .addSpanProcessor(new A2AStreamCancellation())
             .addSpanProcessor(BatchSpanProcessor.builder(trackingSpans)
                 .setMaxQueueSize(config.spanBatch.maxQueueSize)
                 .setMaxExportBatchSize(config.spanBatch.maxExportBatchSize)
