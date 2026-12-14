@@ -34,11 +34,70 @@ import java.util.Map;
 import java.util.concurrent.Flow;
 import java.util.concurrent.atomic.AtomicReference;
 import net.openan.observability.a2a.ObservedRequestHandler;
+import net.openan.observability.a2a.A2AServerSpanEnricher;
 import org.a2aproject.sdk.server.requesthandlers.RequestHandler;
 import org.a2aproject.sdk.spec.TaskQueryParams;
 import org.junit.jupiter.api.Test;
 
 class ObservedRequestHandlerTest {
+    @Test void synchronousCompletionDuringCancelIsRecordedAsCancellation() {
+        var exporter = InMemorySpanExporter.create();
+        try (var sdk = OpenTelemetrySdk.builder().setTracerProvider(SdkTracerProvider.builder()
+                .addSpanProcessor(SimpleSpanProcessor.create(exporter)).build()).build()) {
+            var subscription = new AtomicReference<Flow.Subscription>();
+            Flow.Publisher<org.a2aproject.sdk.spec.StreamingEventKind> publisher = subscriber ->
+                subscriber.onSubscribe(new Flow.Subscription() {
+                    public void request(long n) { }
+                    public void cancel() { subscriber.onComplete(); }
+                });
+            var handler = ObservedRequestHandler.wrap(delegate((method, args) -> publisher), new Observability(sdk), null);
+            handler.onMessageSendStream(null, null).subscribe(new Flow.Subscriber<>() {
+                public void onSubscribe(Flow.Subscription value) { subscription.set(value); }
+                public void onNext(org.a2aproject.sdk.spec.StreamingEventKind value) { }
+                public void onError(Throwable error) { }
+                public void onComplete() { }
+            });
+            subscription.get().cancel();
+            var end = exporter.getFinishedSpanItems().stream()
+                .filter(s -> s.getName().equals("SendStreamingMessage-end")).findFirst().orElseThrow();
+            assertEquals(StatusCode.ERROR, end.getStatus().getStatusCode());
+            assertEquals(java.util.concurrent.CancellationException.class.getName(),
+                end.getAttributes().get(AttributeKey.stringKey("error.type")));
+            assertEquals(2, exporter.getFinishedSpanItems().size());
+        }
+    }
+
+    @Test void enrichesOfficialServerEntryWithoutOwningItsLifetime() {
+        var exporter = InMemorySpanExporter.create();
+        try (var sdk = OpenTelemetrySdk.builder().setTracerProvider(SdkTracerProvider.builder()
+                .addSpanProcessor(SimpleSpanProcessor.create(exporter)).build()).build()) {
+            var observe = new Observability(sdk);
+            var operation = new AtomicReference<String>();
+            var handler = A2AServerSpanEnricher.wrap(delegate((method, args) -> null), observe,
+                (name, request) -> { operation.set(name); return Map.of("extension.name", "task-t"); });
+            var official = sdk.getTracer("official").spanBuilder("SendStreamingMessage")
+                .setSpanKind(SpanKind.SERVER).startSpan();
+            try (var scope = official.makeCurrent()) {
+                handler.onMessageSendStream(null, null);
+                assertTrue(exporter.getFinishedSpanItems().isEmpty());
+            }
+            official.end();
+            assertEquals("SendStreamingMessage", operation.get());
+            assertEquals(1, exporter.getFinishedSpanItems().size());
+            assertEquals("task-t", exporter.getFinishedSpanItems().get(0).getAttributes()
+                .get(AttributeKey.stringKey("gen_ai.agent.a2at.extension.name")));
+        }
+    }
+
+    @Test void serverEnrichmentFailureDoesNotPreventTheRequest() {
+        try (var sdk = OpenTelemetrySdk.builder().build()) {
+            var called = new java.util.concurrent.atomic.AtomicBoolean();
+            var handler = A2AServerSpanEnricher.wrap(delegate((method, args) -> { called.set(true); return null; }),
+                new Observability(sdk), (name, request) -> { throw new IllegalStateException("synthetic"); });
+            handler.onMessageSendStream(null, null);
+            assertTrue(called.get());
+        }
+    }
     @Test void handlerSpanIsAvailableToWrappedAsyncExecutor() throws Exception {
         var exporter = InMemorySpanExporter.create();
         var executor = java.util.concurrent.Executors.newSingleThreadExecutor();

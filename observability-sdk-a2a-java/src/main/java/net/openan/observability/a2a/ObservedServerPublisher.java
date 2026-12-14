@@ -99,8 +99,8 @@ final class ObservedServerPublisher implements Flow.Publisher<StreamingEventKind
                         try (var ignored = state.span.makeCurrent()) { subscription.request(n); }
                     }
                     @Override public void cancel() {
-                        try { subscription.cancel(); }
-                        finally { state.finish(new CancellationException()); }
+                        try { state.finish(new CancellationException()); }
+                        finally { subscription.cancel(); }
                     }
                 });
             }
