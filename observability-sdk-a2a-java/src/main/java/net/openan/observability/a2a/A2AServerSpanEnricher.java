@@ -26,6 +26,7 @@ import java.util.Objects;
 import java.util.function.BiFunction;
 import java.util.logging.Logger;
 import net.openan.observability.Observability;
+import net.openan.observability.ObservationSpan;
 import org.a2aproject.sdk.server.requesthandlers.RequestHandler;
 
 /** Adds application-supplied attributes to the official server's active entry span. */
@@ -51,14 +52,18 @@ public final class A2AServerSpanEnricher {
                         case "onMessageSendStream" -> "SendStreamingMessage";
                         default -> null;
                     };
+                    ObservationSpan borrowed = null;
                     if (operation != null && args != null && args.length > 0) {
                         try {
-                            observe.enrichA2ASpan(Span.current(), operation, attributes.apply(operation, args[0]));
+                            Map<String, ?> values = attributes.apply(operation, args[0]);
+                            Span current = Span.current();
+                            observe.enrichA2ASpan(current, operation, values);
+                            borrowed = observe.borrowA2ASpan(current, operation, values);
                         } catch (RuntimeException error) {
                             LOG.warning("A2A span enrichment failed");
                         }
                     }
-                    try {
+                    try (var scope = borrowed == null ? null : ObservedRequestHandler.bindServerSpan(borrowed)) {
                         return method.invoke(delegate, args);
                     } catch (InvocationTargetException error) {
                         throw error.getCause();

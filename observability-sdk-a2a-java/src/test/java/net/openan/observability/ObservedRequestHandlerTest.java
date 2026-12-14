@@ -73,7 +73,11 @@ class ObservedRequestHandlerTest {
                 .addSpanProcessor(SimpleSpanProcessor.create(exporter)).build()).build()) {
             var observe = new Observability(sdk);
             var operation = new AtomicReference<String>();
-            var handler = A2AServerSpanEnricher.wrap(delegate((method, args) -> null), observe,
+            var handler = A2AServerSpanEnricher.wrap(delegate((method, args) -> {
+                assertNotNull(ObservedRequestHandler.currentServerSpan());
+                ObservedRequestHandler.currentServerSpan().close();
+                return null;
+            }), observe,
                 (name, request) -> { operation.set(name); return Map.of("extension.name", "task-t"); });
             var official = sdk.getTracer("official").spanBuilder("SendStreamingMessage")
                 .setSpanKind(SpanKind.SERVER).startSpan();
@@ -82,6 +86,7 @@ class ObservedRequestHandlerTest {
                 assertTrue(exporter.getFinishedSpanItems().isEmpty());
             }
             official.end();
+            assertNull(ObservedRequestHandler.currentServerSpan());
             assertEquals("SendStreamingMessage", operation.get());
             assertEquals(1, exporter.getFinishedSpanItems().size());
             assertEquals("task-t", exporter.getFinishedSpanItems().get(0).getAttributes()
