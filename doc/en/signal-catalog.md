@@ -134,6 +134,8 @@ Note: all 16 A2A-T Traces are A2A protocol operation spans (aligned with the a2a
 
 ### Trace
 
+`SendStreamingMessage-event`, `SendStreamingMessage-end`, and `SendPushNotification` may also carry `extension.name` supplied by the caller when the originating extension is known. Other extension-specific business attributes remain limited to message spans.
+
 **Signal profile**: 16 spans in total — all A2A protocol operations (a2a, aligned with the a2a-java source). Among the protocol operations, `GetExtendedAgentCard` is recorded by the client only and `SendPushNotification` by the server only; streaming (`SendStreamingMessage`) and subscription (`SubscribeToTask`) calls produce `-event` / `-end` child spans on both sides. The 4 extension attribute groups in the table (`extension.name` = `task-t`, etc.) are extension forms of `SendMessage` / `SendStreamingMessage`; they are counted within the protocol spans and not separately.
 
 | Trace (span name) | Source | Span kind | Description | Attribute | Attribute type | Value range | Required | Meaning |

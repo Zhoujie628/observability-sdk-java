@@ -29,9 +29,20 @@ import io.opentelemetry.sdk.trace.SpanProcessor;
 /** Supplies cancellation context to the official A2A server end-span creation. */
 public final class A2AStreamCancellation implements SpanProcessor {
     private static final ContextKey<Boolean> CANCEL = ContextKey.named("openan.a2a.stream.cancel");
+    private static final ContextKey<String> EXTENSION = ContextKey.named("openan.a2a.stream.extension");
 
     /** Marks a synchronous call to the official stream subscription's cancel method. */
     public static Scope makeCurrent() { return Context.current().with(CANCEL, true).makeCurrent(); }
+
+    /** Marks cancellation with the known originating extension, if supported. */
+    public static Scope makeCurrent(String extension) {
+        String normalized = extension == null ? "" : extension.toLowerCase(java.util.Locale.ROOT);
+        Context context = Context.current().with(CANCEL, true);
+        if (net.openan.observability.internal.Definitions.SPANS.containsKey(normalized)) {
+            context = context.with(EXTENSION, normalized);
+        }
+        return context.makeCurrent();
+    }
 
     @Override public boolean isStartRequired() { return true; }
     @Override public void onStart(Context parent, ReadWriteSpan span) {
@@ -39,6 +50,8 @@ public final class A2AStreamCancellation implements SpanProcessor {
                 && "SendStreamingMessage-end".equals(span.getName())) {
             span.setAttribute("gen_ai.agent.a2a.operation.name", "SendStreamingMessage");
             span.setAttribute("a2a.stream.cancelled", true);
+            String extension = parent.get(EXTENSION);
+            if (extension != null) span.setAttribute("gen_ai.agent.a2at.extension.name", extension);
         }
     }
     @Override public boolean isEndRequired() { return false; }
