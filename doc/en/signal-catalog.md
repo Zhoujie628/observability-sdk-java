@@ -55,13 +55,13 @@ Note: all 16 A2A-T Traces are A2A protocol operation spans (aligned with the a2a
 
 | Metric | OTel name | Source | Metric type | Description | Attribute | Attribute type | Value range | Required | Meaning |
 |---|---|---|---|---|---|---|---|---|---|
-| `workflow.duration` | `gen_ai.agent.a2at.workflow.duration` | openan | Histogram (ms) | End-to-end duration distribution of a single workflow run, from start to terminal state | `workflow.type` | string | Low-cardinality type enum (e.g. `fault-diagnosis`) | Required | Execution duration per workflow type |
+| `workflow.duration` | `gen_ai.agent.a2at.workflow.duration` | openan | Histogram (s) | End-to-end duration distribution of a single workflow run, from start to terminal state | `workflow.type` | string | Low-cardinality type enum (e.g. `fault-diagnosis`) | Required | Execution duration per workflow type |
 | | | | | | `workflow.status` | string | Conventional `running` / `completed` / `failed` / `cancelled` | Required | Duration split by execution state (e.g. success / failure) |
 | | | | | | `workflow.automated` | boolean | `true` / `false` | Optional | Derive the automation rate (share of runs completed without human intervention) |
 | `workflow.count` | `gen_ai.agent.a2at.workflow.count` | openan | Counter | Cumulative count of workflow executions | `workflow.type` | string | Low-cardinality type enum | Required | Execution count per workflow type |
 | | | | | | `workflow.status` | string | Conventional `running` / `completed` / `failed` / `cancelled` | Required | Count split by state, yielding success / failure counts |
 | | | | | | `workflow.automated` | boolean | `true` / `false` | Optional | Count split by automation flag, yielding the automation rate |
-| `step.duration` | `gen_ai.agent.a2at.step.duration` | openan | Histogram (ms) | Workflow step duration distribution | `workflow.step.status` | string | Conventional `success` / `failed` | Required | Duration of successful / failed steps |
+| `step.duration` | `gen_ai.agent.a2at.step.duration` | openan | Histogram (s) | Workflow step duration distribution | `workflow.step.status` | string | Conventional `success` / `failed` | Required | Duration of successful / failed steps |
 | | | | | | `gen_ai.agent.name` | string | Deployed agent name set (low cardinality) | Required | Step duration per agent |
 | `step.count` | `gen_ai.agent.a2at.step.count` | openan | Counter | Cumulative count of workflow step executions | `workflow.step.status` | string | Conventional `success` / `failed` | Required | Count of successful / failed steps; step failure rate can be derived |
 | | | | | | `gen_ai.agent.name` | string | Deployed agent name set (low cardinality) | Required | Step count per agent |
@@ -114,7 +114,7 @@ Note: all 16 A2A-T Traces are A2A protocol operation spans (aligned with the a2a
 | `gen_ai.agent.a2a.streaming.duration` | `gen_ai.agent.a2a.streaming.duration` | a2a | Histogram (s) | Duration distribution of whole A2A streaming calls | `operation.name` | string | A2A operation name | Required | Streaming duration per operation |
 | | | | | | `gen_ai.system` | string | AI system identifier | Optional | Split streaming duration by AI system |
 | | | | | | `error.type` | string | Low-cardinality error code | Optional | Streaming duration per error type |
-| `task.duration` | `gen_ai.agent.a2at.task.duration` | openan | Histogram (ms) | Task-T task duration distribution | `task.type` | string | Low-cardinality task type (e.g. `diagnosis`) | Required | Duration per task type |
+| `task.duration` | `gen_ai.agent.a2at.task.duration` | openan | Histogram (s) | Task-T task duration distribution | `task.type` | string | Low-cardinality task type (e.g. `diagnosis`) | Required | Duration per task type |
 | | | | | | `task.object` | string | Free string | Optional | Split task duration by task object |
 | | | | | | `task.status` | string | Conventional `completed` / `failed` / `cancelled` | Optional | Task duration per terminal state; supports the task success rate |
 | `task.count` | `gen_ai.agent.a2at.task.count` | openan | Counter | Task-T cumulative task execution count | `task.type` | string | Low-cardinality task type | Required | Execution count per task type |
@@ -128,11 +128,13 @@ Note: all 16 A2A-T Traces are A2A protocol operation spans (aligned with the a2a
 | `authorization.count` | `gen_ai.agent.a2at.authorization.count` | openan | Counter | Authorization-T cumulative authorization count | `authorization.stage` | string | E.g. `preauthorize` / `execute` / `manual-review` | Required | Authorization stage, separating pre-authorization, execution, and other stages |
 | | | | | | `authorization.policy.operation.type` | string | Conventional `add` / `modify` / `delete` | Optional | Authorization count per policy operation type |
 | | | | | | `authorization.result` | string | Conventional `allowed` / `denied` (`error` for failed execution) | Optional | Authorization pass rate |
-| `authorization.duration` | `gen_ai.agent.a2at.authorization.duration` | openan | Histogram (ms) | Authorization-T authorization duration distribution | `authorization.stage` | string | E.g. `preauthorize` / `execute` / `manual-review` | Required | Authorization stage, splitting duration per stage |
+| `authorization.duration` | `gen_ai.agent.a2at.authorization.duration` | openan | Histogram (s) | Authorization-T authorization duration distribution | `authorization.stage` | string | E.g. `preauthorize` / `execute` / `manual-review` | Required | Authorization stage, splitting duration per stage |
 | | | | | | `authorization.policy.operation.type` | string | Conventional `add` / `modify` / `delete` | Optional | Authorization duration per policy operation type |
 | | | | | | `authorization.result` | string | Conventional `allowed` / `denied` (`error` for failed execution) | Optional | Authorization duration per decision result |
 
 ### Trace
+
+`SendStreamingMessage-event`, `SendStreamingMessage-end`, and `SendPushNotification` may also carry `extension.name` supplied by the caller when the originating extension is known. Other extension-specific business attributes remain limited to message spans.
 
 **Signal profile**: 16 spans in total — all A2A protocol operations (a2a, aligned with the a2a-java source). Among the protocol operations, `GetExtendedAgentCard` is recorded by the client only and `SendPushNotification` by the server only; streaming (`SendStreamingMessage`) and subscription (`SubscribeToTask`) calls produce `-event` / `-end` child spans on both sides. The 4 extension attribute groups in the table (`extension.name` = `task-t`, etc.) are extension forms of `SendMessage` / `SendStreamingMessage`; they are counted within the protocol spans and not separately.
 
@@ -227,7 +229,7 @@ Note: all 16 A2A-T Traces are A2A protocol operation spans (aligned with the a2a
 
 | Metric | OTel name | Source | Metric type | Description | Attribute | Attribute type | Value range | Required | Meaning |
 |---|---|---|---|---|---|---|---|---|---|
-| `substep.duration` | `gen_ai.agent.a2at.substep.duration` | openan | Histogram (ms) | Agent substep duration distribution | `substep.status` | string | Conventional `success` / `failed` | Required | Duration of successful / failed substeps |
+| `substep.duration` | `gen_ai.agent.a2at.substep.duration` | openan | Histogram (s) | Agent substep duration distribution | `substep.status` | string | Conventional `success` / `failed` | Required | Duration of successful / failed substeps |
 | | | | | | `gen_ai.agent.name` | string | Deployed agent name set (low cardinality) | Required | Substep duration per agent |
 | `substep.count` | `gen_ai.agent.a2at.substep.count` | openan | Counter | Agent substep cumulative execution count | `substep.status` | string | Conventional `success` / `failed` | Required | Count of successful / failed substeps; failure rate can be derived |
 | | | | | | `gen_ai.agent.name` | string | Deployed agent name set (low cardinality) | Required | Substep count per agent |

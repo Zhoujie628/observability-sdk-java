@@ -115,7 +115,7 @@ try (var sdk = ObservabilitySdk.start(SdkConfig.builder()
     try (var span = observe.trace("SendMessage", SignalKind.CLIENT, task)) {
         observe.log("message", LogSeverity.INFO,
             "diagnosis completed", task, span);
-        observe.metric("task.duration", 42_000, Map.of("task.type", "diagnosis"));
+        observe.metric("task.duration", 42, Map.of("task.type", "diagnosis"));
         observe.metric("task.count", 1, Map.of("task.type", "diagnosis"));
         span.ok();
     }

@@ -37,11 +37,30 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 class A2ACoverageTest {
+    @Test void linkedStreamAndPushSpansAcceptOnlyTheirActualExtensionName() {
+        var spans = InMemorySpanExporter.create();
+        try (var sdk = tracingSdk(spans)) {
+            var observe = new Observability(sdk);
+            for (String name : List.of("SendStreamingMessage-event", "SendStreamingMessage-end", "SendPushNotification")) {
+                var span = sdk.getTracer("official").spanBuilder(name).startSpan();
+                assertTrue(observe.enrichA2ASpan(span, name, Map.of("extension.name", "task-t")));
+                assertFalse(observe.enrichA2ASpan(span, name, Map.of("extension.name", "unknown")));
+                span.end();
+            }
+            for (var span : spans.getFinishedSpanItems()) {
+                assertEquals("task-t", span.getAttributes().get(AttributeKey.stringKey("gen_ai.agent.a2at.extension.name")));
+            }
+            observe.trace("SendStreamingMessage-event", SignalKind.SERVER,
+                Map.of("extension.name", "notification-t", "streaming-event", "status")).end();
+            assertEquals("status", spans.getFinishedSpanItems().get(3).getAttributes()
+                .get(AttributeKey.stringKey("gen_ai.agent.a2a.streaming-event")));
+        }
+    }
     @Test void cancellationContextMarksOnlyServerStreamEnd() {
         var exporter = InMemorySpanExporter.create();
         try (var provider = SdkTracerProvider.builder().addSpanProcessor(new A2AStreamCancellation())
                 .addSpanProcessor(SimpleSpanProcessor.create(exporter)).build()) {
-            try (var scope = A2AStreamCancellation.makeCurrent()) {
+            try (var scope = A2AStreamCancellation.makeCurrent("Task-T")) {
                 provider.get("official").spanBuilder("SendStreamingMessage-end")
                     .setSpanKind(io.opentelemetry.api.trace.SpanKind.SERVER).startSpan().end();
                 provider.get("official").spanBuilder("unrelated")
@@ -50,6 +69,8 @@ class A2ACoverageTest {
             var finished = exporter.getFinishedSpanItems();
             assertEquals(Boolean.TRUE, finished.get(0).getAttributes()
                 .get(AttributeKey.booleanKey("a2a.stream.cancelled")));
+            assertEquals("task-t", finished.get(0).getAttributes()
+                .get(AttributeKey.stringKey("gen_ai.agent.a2at.extension.name")));
             assertNull(finished.get(1).getAttributes().get(AttributeKey.booleanKey("a2a.stream.cancelled")));
         }
     }

@@ -51,7 +51,7 @@ public final class ConsumerComplaintHandling {
         try (var root = observe.trace("workflow", SignalKind.INTERNAL, workflow)) {
             observe.log("workflow", LogSeverity.INFO, "Complaint handling started", workflow, root);
             for (int i = 0; i < STEPS.length; i++) emitStep(observe, root, runId, i + 1);
-            observe.metric("workflow.duration", 9720, Map.of("workflow.type", "enterprise-private-line-complaint-handling", "workflow.status", "completed"));
+            observe.metric("workflow.duration", 9.72, Map.of("workflow.type", "enterprise-private-line-complaint-handling", "workflow.status", "completed"));
             observe.metric("workflow.count", 1, Map.of("workflow.type", "enterprise-private-line-complaint-handling", "workflow.status", "completed"));
             observe.log("workflow", LogSeverity.INFO, "Complaint handling completed", workflow, root);
             root.ok();
@@ -71,10 +71,10 @@ public final class ConsumerComplaintHandling {
                 if (index == 4) pair(observe, substep, runId, "West-GD NETSpirit");
                 if (index == 4) pair(observe, substep, runId, "East-GD NETSpirit");
                 if (index == 5) pair(observe, substep, runId, "West-GD NETSpirit");
-                observe.metric("substep.duration", 600, Map.of("substep.status", "success", "gen_ai.agent.name", owner));
+                observe.metric("substep.duration", 0.6, Map.of("substep.status", "success", "gen_ai.agent.name", owner));
                 substep.ok();
             }
-            observe.metric("step.duration", 720, Map.of("workflow.step.status", "success", "gen_ai.agent.name", owner));
+            observe.metric("step.duration", 0.72, Map.of("workflow.step.status", "success", "gen_ai.agent.name", owner));
             stepSpan.ok();
         }
     }
