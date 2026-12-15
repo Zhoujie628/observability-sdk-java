@@ -61,7 +61,7 @@ var task = Map.of("extension.name", "task-t", "task.type", "diagnosis");
 try (var span = observe.trace("SendMessage", SignalKind.CLIENT, task)) {
     observe.log("message", LogSeverity.INFO,
         "diagnosis completed", task, span);
-    observe.metric("task.duration", 42_000, Map.of("task.type", "diagnosis"));
+    observe.metric("task.duration", 42, Map.of("task.type", "diagnosis"));
     observe.metric("task.count", 1, Map.of("task.type", "diagnosis"));
     span.attributes(Map.of("task.status", "completed"));
     span.ok();
@@ -321,3 +321,6 @@ Pop-Location
 ```
 
 More A2A, A2A-T extension, and cross-process examples are under `examples/src/main/java/net/openan/observability/example/`.
+
+
+Duration metrics use seconds. On upgrade, callers must divide millisecond values by 1000.

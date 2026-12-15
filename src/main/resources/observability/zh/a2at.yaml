@@ -75,7 +75,7 @@ metrics:
     description: 'Task-T 任务执行耗时分布'
     type: histogram
     value_type: number
-    unit: ms
+    unit: s
     extension: task-t
     attributes:
       allowed: [task.type, task.object, task.status]
@@ -141,7 +141,7 @@ metrics:
     description: 'Authorization-T 授权耗时分布'
     type: histogram
     value_type: number
-    unit: ms
+    unit: s
     extension: authorization-t
     attributes:
       allowed: [authorization.stage, authorization.policy.operation.type, authorization.result]

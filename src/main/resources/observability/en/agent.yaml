@@ -22,7 +22,7 @@ metrics:
     description: 'Agent substep duration distribution (dimensions: substep terminal state × agent)'
     type: histogram
     value_type: number
-    unit: ms
+    unit: s
     attributes:
       allowed: [substep.status, gen_ai.agent.name]
       required: [substep.status, gen_ai.agent.name]

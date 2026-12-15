@@ -153,7 +153,7 @@ class ExtensionCoverageTest {
             for (var metric : data) {
                 String id = metric.getName().substring(P.length());
                 boolean histogram = Set.of("task.duration", "negotiation.rounds", "authorization.duration").contains(id);
-                assertEquals(id.equals("negotiation.rounds") ? "{round}" : id.endsWith("duration") ? "ms" : "", metric.getUnit());
+                assertEquals(id.equals("negotiation.rounds") ? "{round}" : id.endsWith("duration") ? "s" : "", metric.getUnit());
                 var point = histogram ? metric.getHistogramData().getPoints().iterator().next() : metric.getLongSumData().getPoints().iterator().next();
                 assertEquals(inputs.get(id).size(), point.getAttributes().size());
                 inputs.get(id).forEach((key, val) -> assertEquals(val, point.getAttributes().get(str(key))));

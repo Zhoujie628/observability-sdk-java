@@ -196,7 +196,7 @@ observe.metric("workflow.duration", 180, Map.of(
     "workflow.status", "completed"));
 
 // Associates this metric with span for Exemplar-based trace navigation.
-observe.metric("task.duration", 42_000, Map.of("task.type", "diagnosis"), span);
+observe.metric("task.duration", 42, Map.of("task.type", "diagnosis"), span);
 ```
 
 ### `log`

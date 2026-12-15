@@ -91,7 +91,7 @@ public final class TaskTHttpExample {
                 exchange.sendResponseHeaders(400, -1);
                 return;
             }
-            observe.metric("task.duration", (System.nanoTime() - started) / 1_000_000.0, Map.of("task.type", "diagnosis"));
+            observe.metric("task.duration", (System.nanoTime() - started) / 1_000_000_000.0, Map.of("task.type", "diagnosis"));
             observe.metric("task.count", 1, Map.of("task.type", "diagnosis"));
             byte[] response = RESPONSE.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "application/json");
