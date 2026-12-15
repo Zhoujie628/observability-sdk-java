@@ -19,6 +19,8 @@
 
 package net.openan.observability;
 
+import net.openan.observability.internal.Definitions;
+
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.exporter.otlp.http.logs.OtlpHttpLogRecordExporter;
 import io.opentelemetry.exporter.otlp.http.logs.OtlpHttpLogRecordExporterBuilder;
@@ -182,6 +184,15 @@ public final class ObservabilitySdk implements AutoCloseable {
         if (config.histogramAggregation.equals("base2_exponential_bucket_histogram")) {
             meterBuilder.registerView(InstrumentSelector.builder().setType(InstrumentType.HISTOGRAM).build(),
                 View.builder().setAggregation(Aggregation.base2ExponentialBucketHistogram()).build());
+        } else {
+            var boundaries = List.of(0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5,
+                1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0, 300.0, 600.0, 1800.0, 3600.0);
+            for (String name : List.of("task.duration", "authorization.duration", "workflow.duration",
+                    "step.duration", "substep.duration")) {
+                meterBuilder.registerView(InstrumentSelector.builder().setType(InstrumentType.HISTOGRAM)
+                        .setName(Definitions.PREFIX + name).build(),
+                    View.builder().setAggregation(Aggregation.explicitBucketHistogram(boundaries)).build());
+            }
         }
         SdkMeterProvider meter = meterBuilder.build();
         SdkLoggerProvider logger = SdkLoggerProvider.builder()

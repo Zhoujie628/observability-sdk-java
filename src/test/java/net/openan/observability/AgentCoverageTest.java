@@ -66,6 +66,8 @@ class AgentCoverageTest {
             assertEquals(List.of("retrieve", "reason"), logs.getFinishedLogRecordItems().get(0).getAttributes()
                 .get(AttributeKey.stringArrayKey(Definitions.PREFIX + "agent.skills")));
             assertEquals(4, metrics.collectAllMetrics().size());
+            metrics.collectAllMetrics().stream().filter(metric -> metric.getName().endsWith(".duration"))
+                .forEach(metric -> assertEquals("s", metric.getUnit()));
             assertTrue(metrics.collectAllMetrics().stream().anyMatch(metric -> metric.getName().equals("gen_ai.client.inference.usage.input_tokens")));
         }
     }

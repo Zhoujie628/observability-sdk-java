@@ -200,7 +200,7 @@ observe.metric("workflow.duration", 180, Map.of(
     "workflow.status", "completed"));
 
 // Metric 与 span 关联，供 Exemplar 查询跳转到 Trace
-observe.metric("task.duration", 42_000, Map.of("task.type", "diagnosis"), span);
+observe.metric("task.duration", 42, Map.of("task.type", "diagnosis"), span);
 ```
 
 ### `log`

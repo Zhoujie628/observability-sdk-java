@@ -73,12 +73,18 @@ class RuntimeConfigurationTest {
                 replace.setAccessible(true);
                 var exporter = InMemoryMetricExporter.create();
                 replace.invoke(tracking, exporter);
-                sdk.observe().metric("task.duration", 42000, Map.of("task.type", "diagnosis", "task.object", "demo"));
+                sdk.observe().metric("task.duration", 0.042, Map.of("task.type", "diagnosis", "task.object", "demo"));
                 assertTrue(sdk.flush(5, TimeUnit.SECONDS));
                 var metric = exporter.getFinishedMetricItems().stream()
                     .filter(item -> item.getName().endsWith("task.duration")).findFirst().orElseThrow();
                 assertEquals(config == classic ? MetricDataType.HISTOGRAM : MetricDataType.EXPONENTIAL_HISTOGRAM,
                     metric.getType());
+                assertEquals("s", metric.getUnit());
+                if (config == classic) {
+                    var point = metric.getHistogramData().getPoints().iterator().next();
+                    assertEquals(0.042, point.getSum());
+                    assertTrue(point.getBoundaries().contains(0.05));
+                }
                 var update = sdk.updateExporters(config == classic ? exponential : classic);
                 update.join(5, TimeUnit.SECONDS);
                 assertFalse(update.isSuccess());

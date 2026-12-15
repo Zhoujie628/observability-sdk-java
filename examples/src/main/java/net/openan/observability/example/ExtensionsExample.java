@@ -31,7 +31,7 @@ public final class ExtensionsExample {
         try (var sdk = ObservabilitySdk.start(SdkConfig.builder().serviceName(serviceName).build())) {
             var o = sdk.observe();
             send(o, Map.of("extension.name", "task-t", "task.type", "diagnosis", "task.object", "demo-line"), Map.of(), span -> {
-                o.metric("task.duration", 42000, Map.of("task.type", "diagnosis", "task.status", "completed"), span);
+                o.metric("task.duration", 42, Map.of("task.type", "diagnosis", "task.status", "completed"), span);
                 o.metric("task.count", 1, Map.of("task.type", "diagnosis", "task.status", "completed"), span);
             });
             send(o, Map.of("extension.name", "negotiation-t", "negotiation.id", "session-1", "negotiation.round", 2,
@@ -43,7 +43,7 @@ public final class ExtensionsExample {
                 span -> o.metric("notification.count", 1, Map.of("notification.topic", "demo-topic", "notification.result", "sent"), span));
             send(o, Map.of("extension.name", "authorization-t", "authorization.stage", "EXECUTE", "authorization.policy.operation.type", "create"), Map.of(), span -> {
                 o.metric("authorization.count", 1, Map.of("authorization.stage", "preauthorize", "authorization.policy.operation.type", "create", "authorization.result", "allowed"), span);
-                o.metric("authorization.duration", 25, Map.of("authorization.stage", "preauthorize", "authorization.policy.operation.type", "create", "authorization.result", "allowed"), span);
+                o.metric("authorization.duration", 0.025, Map.of("authorization.stage", "preauthorize", "authorization.policy.operation.type", "create", "authorization.result", "allowed"), span);
                 o.metric("authorization.count", 1, Map.of("authorization.stage", "execute", "authorization.policy.operation.type", "create", "authorization.result", "allowed"), span);
             });
             o.trace("SendMessage", SignalKind.CLIENT, Map.of("extension.name", "unknown-extension", "task.type", "invalid-marker")).end();
