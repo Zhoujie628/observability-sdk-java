@@ -43,7 +43,7 @@ public final class WorkflowAgentExample {
             try (var workflowSpan = observe.trace("workflow", SignalKind.INTERNAL, workflow);
                  var workflowScope = workflowSpan.makeCurrent()) {
                 runStep(observe, runId);
-                observe.metric("workflow.duration", 180, Map.of(
+                observe.metric("workflow.duration", 0.18, Map.of(
                     "workflow.type", "fault-diagnosis", "workflow.status", "completed"));
                 observe.metric("workflow.count", 1, Map.of(
                     "workflow.type", "fault-diagnosis", "workflow.status", "completed"));
@@ -66,7 +66,7 @@ public final class WorkflowAgentExample {
             "workflow.step.owner_agent", "diagnosis-agent");
         try (var stepSpan = observe.trace("step.retrieve-alarms", SignalKind.INTERNAL, step);
              var stepScope = stepSpan.makeCurrent()) {
-            observe.metric("step.duration", 75, Map.of(
+            observe.metric("step.duration", 0.075, Map.of(
                 "workflow.step.status", "success", "gen_ai.agent.name", "diagnosis-agent"));
             observe.log("step", LogSeverity.INFO, "step completed " + runId, step, stepSpan);
             runAgent(observe, runId);
@@ -80,7 +80,7 @@ public final class WorkflowAgentExample {
             "substep.name", "retrieve-alarms",
             "substep.status", "completed");
         try (var agentSpan = observe.trace("substep.retrieve-alarms", SignalKind.INTERNAL, substep)) {
-            observe.metric("substep.duration", 50, Map.of(
+            observe.metric("substep.duration", 0.05, Map.of(
                 "substep.status", "success", "gen_ai.agent.name", "diagnosis-agent"));
             observe.metric("gen_ai.client.inference.usage.input_tokens", 120, Map.of(
                 "gen_ai.operation.name", "chat",

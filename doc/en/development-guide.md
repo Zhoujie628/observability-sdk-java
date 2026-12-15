@@ -86,13 +86,13 @@ try (var workflowSpan = observe.trace("workflow", SignalKind.INTERNAL, workflow)
         "workflow.step.id", "step-1",
         "workflow.step.status", "running");
     try (var stepSpan = observe.trace("step.retrieve-alarms", SignalKind.INTERNAL, step)) {
-        observe.metric("step.duration", 75, Map.of(
+        observe.metric("step.duration", 0.075, Map.of(
             "workflow.step.status", "success",
             "gen_ai.agent.name", "diagnosis-agent"));
         stepSpan.attributes(Map.of("workflow.step.status", "success"));
         stepSpan.ok();
     }
-    observe.metric("workflow.duration", 180, Map.of(
+    observe.metric("workflow.duration", 0.18, Map.of(
         "workflow.type", "fault-diagnosis", "workflow.status", "completed",
         "workflow.automated", true));
     workflowSpan.attributes(Map.of("workflow.status", "completed"));
@@ -114,7 +114,7 @@ var substep = Map.of(
     "substep.name", "retrieve-alarms",
     "substep.status", "running");
 try (var span = observe.trace("substep.retrieve-alarms", SignalKind.INTERNAL, substep)) {
-    observe.metric("substep.duration", 50, Map.of(
+    observe.metric("substep.duration", 0.05, Map.of(
         "substep.status", "success", "gen_ai.agent.name", "diagnosis-agent"));
     observe.metric("gen_ai.client.inference.usage.input_tokens", 120, Map.of(
         "gen_ai.operation.name", "chat",
