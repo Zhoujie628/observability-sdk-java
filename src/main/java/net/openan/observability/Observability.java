@@ -234,7 +234,7 @@ public final class Observability {
                 String cleanedEventName = AttributesConverter.clean(eventName, redactSensitiveData);
                 record.setEventName(cleanedEventName);
             }
-            if (timestamp != null) record.setTimestamp(timestamp);
+            record.setTimestamp(timestamp == null ? Instant.now() : timestamp);
             record.emit();
         } catch (RuntimeException e) { reject("general_log", e); }
     }
@@ -246,7 +246,7 @@ public final class Observability {
             if (definition == null) throw new ValidationFailure(ValidationFailure.Reason.UNKNOWN_SIGNAL);
             Attributes attrs = AttributesConverter.removeA2aPayloads(
                 AttributesConverter.convertSignal(attributes, 'L', definition, true, redactSensitiveData), captureA2aPayloads);
-            logger.logRecordBuilder().setEventName(name).setSeverity(Severity.valueOf(severity.name()))
+            logger.logRecordBuilder().setTimestamp(Instant.now()).setEventName(name).setSeverity(Severity.valueOf(severity.name()))
                 .setBody(Definitions.MESSAGE_LOG.equals(name) ? (captureA2aPayloads ? AttributesConverter.cleanPayload(body, redactSensitiveData) : "[REDACTED]") : AttributesConverter.clean(body, redactSensitiveData))
                 .setAllAttributes(attrs).setContext(context).emit();
         } catch (RuntimeException e) { reject("log", e); }
