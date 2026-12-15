@@ -38,6 +38,14 @@ import org.junit.jupiter.api.Test;
 
 class OpenanObservabilityLog4j2AppenderTest {
     @Test void generalLogsAcceptOrdinaryMdcAndIgnoreUnmarkedEvents() throws Exception {
+        verifyGeneralLogs(false);
+    }
+
+    @Test void generalLogsRedactSensitiveMdcWhenEnabled() throws Exception {
+        verifyGeneralLogs(true);
+    }
+
+    private void verifyGeneralLogs(boolean redact) throws Exception {
         var received = new ConcurrentLinkedQueue<String>();
         var server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
         server.createContext("/", exchange -> {
@@ -50,9 +58,11 @@ class OpenanObservabilityLog4j2AppenderTest {
             exchange.close();
         });
         server.start();
-        try (var sdk = ObservabilitySdk.start(SdkConfig.builder()
+        var config = SdkConfig.builder()
                 .endpoint("http://localhost:" + server.getAddress().getPort()).protocol("http/protobuf")
-                .metricInterval(Duration.ofHours(1)).build())) {
+                .metricInterval(Duration.ofHours(1));
+        if (redact) config.redactSensitiveData(true);
+        try (var sdk = ObservabilitySdk.start(config.build())) {
             var appender = OpenanObservabilityLog4j2Appender.createGeneral("test", sdk.observe(), "OBS", "app.event");
             var mdc = new SortedArrayStringMap();
             mdc.putValue("ordinary.field", "ordinary-value");
@@ -82,7 +92,8 @@ class OpenanObservabilityLog4j2AppenderTest {
             assertTrue(payload.contains("app.event"));
             assertTrue(payload.contains(new String(java.util.HexFormat.of().parseHex(currentTrace), StandardCharsets.ISO_8859_1)));
             assertFalse(payload.contains(new String(java.util.HexFormat.of().parseHex("11111111111111111111111111111111"), StandardCharsets.ISO_8859_1)));
-            assertFalse(payload.contains("sensitive-value"));
+            assertEquals(!redact, payload.contains("sensitive-value"));
+            if (redact) assertTrue(payload.contains("[REDACTED]"));
             assertFalse(payload.contains("unmarked-body"));
         } finally {
             server.stop(0);

@@ -75,8 +75,8 @@ class ExtensionCoverageTest {
             assertEquals("ACCEPT", n.get(str("negotiation.result"))); assertEquals("PROPOSE", n.get(str("negotiation.performative")));
             assertEquals(4L, logs.getFinishedLogRecordItems().get(1).getAttributes().get(lng("negotiation.max_rounds")));
             Attributes notification = spans.getFinishedSpanItems().get(2).getAttributes();
-            assertEquals("topic", notification.get(str("notification.topic"))); assertEquals("https://example.com/path", notification.get(str("push.notification.url")));
-            assertEquals("https://example.com/path", logs.getFinishedLogRecordItems().get(2).getAttributes().get(str("push.notification.url")));
+            assertEquals("topic", notification.get(str("notification.topic"))); assertEquals("https://user:pass@example.com/path?token=abc", notification.get(str("push.notification.url")));
+            assertEquals("https://user:pass@example.com/path?token=abc", logs.getFinishedLogRecordItems().get(2).getAttributes().get(str("push.notification.url")));
             Attributes auth = spans.getFinishedSpanItems().get(3).getAttributes();
             assertEquals("EXECUTE", auth.get(str("authorization.stage"))); assertEquals("create", auth.get(str("authorization.policy.operation.type")));
             for (int i = 0; i < 4; i++) {
