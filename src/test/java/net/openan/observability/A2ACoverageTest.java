@@ -201,7 +201,7 @@ class A2ACoverageTest {
                 stored.asMap().keySet().stream().map(AttributeKey::getKey).collect(Collectors.toSet()));
             assertEquals("AGENT", stored.get(AttributeKey.stringKey("gen_ai.agent.a2a.role")));
             assertEquals(2L, stored.get(AttributeKey.longKey("gen_ai.agent.a2a.parts.number")));
-            assertEquals("https://example.com/test", stored.get(AttributeKey.stringKey("gen_ai.agent.a2a.request")));
+            assertEquals("https://example.com/test?token=secret", stored.get(AttributeKey.stringKey("gen_ai.agent.a2a.request")));
             assertEquals("redacted summary", stored.get(AttributeKey.stringKey("gen_ai.agent.a2a.response")));
         }
     }

@@ -93,7 +93,7 @@ public final class ObservabilitySdk implements AutoCloseable {
         SdkConfig providerConfig) {
         this.otel = otel;
         this.enabled = new AtomicBoolean(enabled);
-        this.observe = new Observability(otel, this.enabled, providerConfig.captureA2aPayloads);
+        this.observe = new Observability(otel, this.enabled, providerConfig.captureA2aPayloads, providerConfig.redactSensitiveData);
         this.exportFailures = exportFailures;
         this.spanExporter = spanExporter;
         this.metricExporter = metricExporter;
@@ -372,6 +372,7 @@ public final class ObservabilitySdk implements AutoCloseable {
 
     private boolean sameProviderSettings(SdkConfig config) {
         return config.captureA2aPayloads == providerConfig.captureA2aPayloads
+            && config.redactSensitiveData == providerConfig.redactSensitiveData
             && config.serviceName.equals(providerConfig.serviceName)
             && config.metricInterval.equals(providerConfig.metricInterval)
             && config.histogramAggregation.equals(providerConfig.histogramAggregation)

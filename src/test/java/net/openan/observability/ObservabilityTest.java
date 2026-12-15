@@ -48,7 +48,7 @@ class ObservabilityTest {
         .setTracerProvider(SdkTracerProvider.builder().addSpanProcessor(SimpleSpanProcessor.create(spans)).build())
         .setMeterProvider(SdkMeterProvider.builder().registerMetricReader(metrics).build())
         .setLoggerProvider(SdkLoggerProvider.builder().addLogRecordProcessor(SimpleLogRecordProcessor.create(logs)).build()).build();
-    final Observability observe = new Observability(sdk);
+    final Observability observe = new Observability(sdk, new java.util.concurrent.atomic.AtomicBoolean(true), true, true);
     @AfterEach void close() { sdk.close(); }
 
     @Test void debugDiagnosticsShowOnlyKnownAttributeAndCaller() {
@@ -88,7 +88,7 @@ class ObservabilityTest {
     }
 
     @Test void payloadPolicyOmitsA2aContentsWithoutChangingValidationOrOtherLogs() {
-        var restricted = new Observability(sdk, new java.util.concurrent.atomic.AtomicBoolean(true), false);
+        var restricted = new Observability(sdk, new java.util.concurrent.atomic.AtomicBoolean(true), false, false);
         var attributes = Map.<String, Object>of("extension.name", "task-t", "task.type", "test",
             "request", "request-secret", "operation.name", "SendMessage");
         try (var span = restricted.trace("SendMessage", SignalKind.CLIENT, attributes)) {
