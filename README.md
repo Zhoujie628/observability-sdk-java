@@ -207,6 +207,8 @@ Short attribute names and `gen_ai.agent.a2at.`-prefixed attribute names are both
 
 `SdkConfig.builder().captureA2aPayloads(false)` omits the A2A `request` and `response` span attributes and replaces structured `message` log bodies with `[REDACTED]`, after validating the original input. It defaults to `true` for compatibility. The setting does not filter other attributes, general logs, exception messages, or telemetry sent through other SDKs. Set it before startup; changing it requires a new SDK instance.
 
+`SdkConfig.builder().redactSensitiveData(true)` redacts bearer tokens, passwords, API keys, Authorization headers, and URL user credentials in string attribute values and log bodies. It defaults to `false`. Set it before startup; changing it requires a new SDK instance.
+
 ## OTLP configuration
 
 | Builder method | Environment variable | Default |

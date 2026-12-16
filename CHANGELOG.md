@@ -35,5 +35,4 @@
 ### Known limits
 
 - Signal YAML files are bundled in the SDK JAR. Updating a definition requires a new SDK build.
-- Client certificate and private-key configuration for mTLS are not available in this version.
 - Sampling, retry, and batch queue settings use OpenTelemetry SDK defaults.

@@ -17,6 +17,6 @@
 
 上述消费者在本机 Collector debug exporter 上可观察到一条 `SendMessage` Span、一条带相同 Trace ID / Span ID 的 `message` 日志、`task.duration` 的 count=1 / sum=42 s、`task.count` 的增量 1。Exporter 输出的指标是聚合快照，周期导出或关闭时可能再次出现同一累计值，不能按输出批次数简单相加。
 
-结构化 `log()` 不接受业务事件时间戳；本版代码没有显式设置 LogRecord Timestamp，OTel 会记录 ObservedTimestamp。Collector 的 debug 展示中未设置的 Timestamp 可能显示为 Unix epoch，并不表示事件发生在 1970 年。需要保留原始事件时间的通用日志可使用 `logRecord(..., timestamp, ...)`，它使用通用日志规则，不走结构化日志白名单。
+结构化 `log()` 不接受业务事件时间戳；代码在创建 LogRecord 时显式设置 `Timestamp = Instant.now()`（导出时刻），OTel 同时记录 ObservedTimestamp。需要保留原始事件时间的通用日志可使用 `logRecord(..., timestamp, ...)`，它使用通用日志规则，不走结构化日志白名单；`timestamp` 为 `null` 时同样使用 `Instant.now()`。
 
 跨线程需显式传播上下文，跨进程需通过 W3C 载体传播；长周期任务的持久化和 Webhook 恢复见 [长周期任务与 Webhook](长周期任务与Webhook.md)。请求和响应正文的可选抑制范围见 [README](../../README.zh-CN.md)。
