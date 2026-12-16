@@ -9,7 +9,7 @@ This guide explains how to integrate the Java SDK, configure a Collector, record
 - JDK 17 or later;
 - Maven;
 - a reachable OpenTelemetry Collector;
-- for SDK development, run `mvn -B -ntp install` at the repository root before consuming the local artifact. Released versions are consumed from Maven Central.
+- for SDK development, run `mvn -B -ntp install` at the repository root before consuming the local artifact. Check Maven Central for the exact released artifact and version before using it; source on `main` and SNAPSHOT versions do not imply publication.
 
 ```xml
 <dependency>
@@ -43,9 +43,15 @@ Use `sdk.setEnabled(false)` to stop creation of new signals at runtime and `sdk.
 
 ## 3. Recording the three signal categories
 
+### Check signal names and attribute allowlists first
+
+The examples below use names and attributes from the [runtime YAML](../../src/main/resources/observability/zh/) and [signal catalog](signal-catalog.md); applications supply values at the actual business event. Structured `trace`, `metric` and `log` require defined signal names and attributes allowed for **that specific signal**, with the required types and fields. Use either an attribute short name or its YAML-declared OTel name, not both aliases together. `step.<name>` and `substep.<name>` follow YAML name patterns with an application-supplied step suffix. `logRecord` is a general log API and follows general-log rules rather than the structured log allowlist.
+
+For Task-T, an extended `SendMessage` span uses `extension.name` and requires `task.type`; the `message` log uses the extension's log allowlist. The `task.duration` metric has its own dimensions: it requires `task.type` and does not accept the span's `extension.name` as a dimension. Unknown signal names, disallowed attributes, missing required fields or wrong types reject the structured signal and produce a local diagnostic. A rejected `trace` returns a safely closable no-op handle, not an actual span. See [operations](operations.md).
+
 ### 3.1 A2A / A2A-T
 
-Create a Client or Server span for an A2A request. A2A-T messages and logs require `extension.name`; its value selects the allowed extension attributes.
+Create an A2A message span or enrich an existing protocol span. To supply A2A-T extension attributes, use `extension.name` to select the allowlist. A structured `message` log requires it.
 
 | `extension.name` | Example attributes |
 |---|---|
@@ -68,7 +74,7 @@ try (var span = observe.trace("SendMessage", SignalKind.CLIENT, task)) {
 }
 ```
 
-When message handling ends, write the terminal state to the Span with `span.attributes`: `task.status` for Task-T (`completed` / `failed` / `cancelled`), `notification.result` for Notification-T (`sent` / `failed`), and `authorization.result` for Authorization-T (`allowed` / `denied` / `error`); the values are the same as in metric dimensions. The business view uses them to determine the outcome of each A2A-T message directly from the run's Trace.
+When message handling ends, write the terminal state to the Span with `span.attributes`: `task.status` for Task-T (`completed` / `failed` / `cancelled`), `notification.result` for Notification-T (`sent` / `failed`), and `authorization.result` for Authorization-T (`allowed` / `denied` / `error`); the values are the same as in metric dimensions. Whether a business view can query these outcomes depends on the application writing terminal states and on backend query support.
 
 ### 3.2 Workflow
 
@@ -106,7 +112,7 @@ try (var workflowSpan = observe.trace("workflow", SignalKind.INTERNAL, workflow)
 
 An agent substep trace uses `substep.<substep-name>` and requires the agent name, substep name, and substep status. `agent.skills` is a list of strings. A substep that decides human intervention is needed can carry `substep.automated=false` (see 3.2).
 
-Only record token metrics when the model provider reports usage. The numeric value below is illustrative; it is not inferred by the SDK. The optional `observability-sdk-a2at-llm` adapter records returned counts; A2A-T may fill missing usage with zeroes.
+Only record token metrics when the model provider reports usage. The numeric value below is illustrative; it is not inferred by the SDK. The A2A-T LLM adapter exposes its usage separately and must not be used to populate Agent token metrics; A2A-T may fill missing usage with zeroes.
 
 ```java
 var substep = Map.of(
@@ -175,8 +181,7 @@ When code inside the handler needs to enrich the active span, `ObservedRequestHa
 SDK-owned handle; treat it as borrowed and do not close it.
 
 The A2A module also offers `ObservedHttpHandler` for JDK `HttpServer`, limited to synchronous `SendMessage`. It does not
-observe streaming responses or task completion. `observability-sdk-a2at-llm` records input/output token metrics only
-when the wrapped LLM response contains actual usage. `observability-sdk-log4j2` forwards only logs with a configured
+observe streaming responses or task completion. `observability-sdk-a2at-llm` can report complete non-negative input and output usage through a listener. It does not record Agent token metrics; the application associates usage with the A2A span. `observability-sdk-log4j2` forwards only logs with a configured
 Marker. See the [API Reference](api-reference.md) for the adapter boundaries and methods.
 
 Use `observe.log` for a structured signal name defined by the YAML allowlist. Use `observe.logRecord` for a general
@@ -326,3 +331,7 @@ More A2A, A2A-T extension, and cross-process examples are under `examples/src/ma
 Duration metrics use seconds. On upgrade, callers must divide millisecond values by 1000.
 
 The SDK registers fixed histogram bucket boundaries (seconds) for all 7 duration histograms by default: `0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0, 300.0, 600.0, 1800.0, 3600.0`, covering `task.duration`, `authorization.duration`, `workflow.duration`, `step.duration`, `substep.duration`, and the two A2A duration metrics (`gen_ai.client.operation.duration` and `gen_ai.agent.a2a.streaming.duration`). Set the environment variable `OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION=base2_exponential_bucket_histogram` to switch to adaptive exponential bucket aggregation instead of fixed boundaries.
+
+## 10. Operations and version differences
+
+See [operational troubleshooting](operations.md) for export, metric, context and adapter checks, including A2A-T token usage.
