@@ -117,7 +117,7 @@ Logger logger = LogManager.getLogger(Worker.class);
 Marker observable = MarkerManager.getMarker("A2A_OBSERVABILITY");
 
 ThreadContext.put("gen_ai.agent.name", "diagnosis-agent");
-ThreadContext.put("agent.state", "running");
+ThreadContext.put("agent.state", "online");
 try {
     logger.info(observable, "alarm retrieval started");
 } finally {

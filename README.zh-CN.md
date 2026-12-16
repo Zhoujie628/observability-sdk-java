@@ -142,9 +142,9 @@ try (var sdk = ObservabilitySdk.start(SdkConfig.builder()
             "gen_ai.token.modality", "text",
             "gen_ai.agent.name", "diagnosis-agent",
             "gen_ai.request.model", "model-1"));
-        observe.log("agent.lcm", LogSeverity.INFO, "agent running", Map.of(
+        observe.log("agent.lcm", LogSeverity.INFO, "agent online", Map.of(
             "gen_ai.agent.name", "diagnosis-agent",
-            "agent.state", "running"), span);
+            "agent.state", "online"), span);
         span.ok();
     }
 

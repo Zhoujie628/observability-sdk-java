@@ -6,7 +6,7 @@ attributes:
   gen_ai.agent.name: {otel_name: gen_ai.agent.name, type: string, source: gen_ai, value_range: 'Free string, agent name (low cardinality)', description: 'Agent name, OTel GenAI standard attribute, low cardinality recommended'}
   agent.role: {otel_name: gen_ai.agent.a2at.agent.role, type: string, source: openan, value_range: 'Free string', description: 'Agent role'}
   agent.skills: {otel_name: gen_ai.agent.a2at.agent.skills, type: string_array, source: openan, value_range: 'Non-empty string list', description: 'Agent skill list, non-empty string array'}
-  agent.state: {otel_name: gen_ai.agent.a2at.agent.state, type: string, source: openan, value_range: 'E.g. running/completed', description: 'Agent lifecycle state (e.g. running/completed)'}
+  agent.state: {otel_name: gen_ai.agent.a2at.agent.state, type: string, source: openan, value_range: 'online / offline', description: 'Agent lifecycle state: online when the agent is up and serving, offline when it is down'}
   substep.name: {otel_name: gen_ai.agent.a2at.substep.name, type: string, source: openan, value_range: 'Free string, defined by agent code', description: 'Substep name, defined by agent code'}
   substep.status: {otel_name: gen_ai.agent.a2at.substep.status, type: string, source: openan, value_range: 'Metric dimension convention success/failed; Trace/Log runtime state while in progress (active/running), updated to the terminal state success/failed at the end', description: 'Substep execution state; metric dimensions use the terminal states success/failed; Trace/Log carry the runtime state while in progress and the application updates them to the same terminal state at the end, so the substep outcome can be read from the Trace / Log'}
   substep.automated: {otel_name: gen_ai.agent.a2at.substep.automated, type: boolean, signals: SL, source: openan, value_range: 'true / false', description: 'Whether the substep completed without human intervention; false means the substep required or triggered human intervention (e.g. on-site dispatch). Explains workflow.automated=false of the owning workflow only; not part of the automation rate'}
@@ -61,7 +61,7 @@ traces:
   substep:
     name_prefix: substep.
     source: openan
-    description: 'Agent substep span; the name is the prefix gen_ai.agent.a2at.substep. plus the substep name'
+    description: 'Agent substep span; the name is substep. plus the substep name'
     attributes:
       allowed: [gen_ai.agent.name, substep.name, substep.status, substep.automated]
       required: [gen_ai.agent.name, substep.name, substep.status]

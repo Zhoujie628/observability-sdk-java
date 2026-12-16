@@ -221,9 +221,9 @@ void log(String name, LogSeverity severity, String body, Map<String, ?> attribut
 `LogSeverity` 支持 `TRACE`、`DEBUG`、`INFO`、`WARN`、`ERROR`、`FATAL`。
 
 ```java
-observe.log("agent.lcm", LogSeverity.INFO, "agent completed", Map.of(
+observe.log("agent.lcm", LogSeverity.INFO, "agent online", Map.of(
     "gen_ai.agent.name", "diagnosis-agent",
-    "agent.state", "completed"), span);
+    "agent.state", "online"), span);
 ```
 
 ### `logRecord`：通用 OpenTelemetry 日志

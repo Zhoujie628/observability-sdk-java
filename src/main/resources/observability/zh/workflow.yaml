@@ -70,7 +70,7 @@ traces:
   step:
     name_prefix: step.
     source: openan
-    description: '工作流步骤 Span，名称为前缀 gen_ai.agent.a2at.step. 加步骤名'
+    description: '工作流步骤 Span，名称为 step. 加步骤名'
     attributes:
       allowed: [workflow.step.name, workflow.step.id, workflow.step.status, workflow.step.owner_agent, workflow.step.automated]
       required: [workflow.step.name, workflow.step.id, workflow.step.status]

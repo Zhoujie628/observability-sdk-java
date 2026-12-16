@@ -94,7 +94,7 @@ class GeneralLogCoverageTest {
             var observe = new Observability(sdk);
             long before = Instant.now().toEpochMilli() * 1_000_000;
             observe.log("agent.lcm", LogSeverity.INFO, "started", Map.of(
-                "gen_ai.agent.name", "agent", "agent.role", "diagnosis", "agent.skills", java.util.List.of("reason"), "agent.state", "running"));
+                "gen_ai.agent.name", "agent", "agent.role", "diagnosis", "agent.skills", java.util.List.of("reason"), "agent.state", "online"));
             observe.logRecord(LogSeverity.INFO, "general", Map.of());
             long after = Instant.now().toEpochMilli() * 1_000_000 + 999_999;
             assertEquals(2, logs.getFinishedLogRecordItems().size());
