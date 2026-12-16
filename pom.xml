@@ -23,7 +23,7 @@
     <maven.source.plugin.version>3.3.1</maven.source.plugin.version>
     <maven.javadoc.plugin.version>3.12.0</maven.javadoc.plugin.version>
     <maven.gpg.plugin.version>3.2.8</maven.gpg.plugin.version>
-    <flatten.maven.plugin.version>1.6.0</flatten.maven.plugin.version>
+    <flatten.maven.plugin.version>1.10.1</flatten.maven.plugin.version>
     <central.publishing.plugin.version>0.12.0</central.publishing.plugin.version>
     <maven.enforcer.plugin.version>3.7.0</maven.enforcer.plugin.version>
     <maven.checkstyle.plugin.version>3.6.0</maven.checkstyle.plugin.version>
@@ -147,7 +147,7 @@
         <artifactId>maven-checkstyle-plugin</artifactId>
         <version>${maven.checkstyle.plugin.version}</version>
         <configuration>
-          <configLocation>config/checkstyle/checkstyle.xml</configLocation>
+          <configLocation>${project.basedir}/config/checkstyle/checkstyle.xml</configLocation>
           <includeTestSourceDirectory>true</includeTestSourceDirectory>
         </configuration>
         <executions>
