@@ -6,7 +6,7 @@ This reference describes the public API in the current `0.1.0-SNAPSHOT` build. I
 
 ## Package and entry point
 
-All public classes are in `net.openan.observability`. Create one `ObservabilitySdk` when the application starts and close it when the application stops.
+Core APIs are in `net.openan.observability`; optional adapters use their own packages. Create an `ObservabilitySdk` at startup and close it at shutdown. The example uses explicit builder values; see the [configuration guide](configuration.md) for environment variables, defaults and application-managed files.
 
 ```java
 import net.openan.observability.ObservabilitySdk;

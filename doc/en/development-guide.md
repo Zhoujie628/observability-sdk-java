@@ -1,5 +1,5 @@
 # OpenAN Observability SDK for Java: Development Guide
-
+ · [Documentation index](README.md) · [Configuration guide](configuration.md)
 [简体中文](../zh/开发指南.md) · [API Reference](api-reference.md)
 
 This guide explains how to integrate the Java SDK, configure a Collector, record the three signal categories, and maintain the signal definitions packaged with the SDK.
@@ -21,7 +21,7 @@ This guide explains how to integrate the Java SDK, configure a Collector, record
 
 ## 2. Initialization and lifecycle
 
-Create one `ObservabilitySdk` per process in the usual case. Builder values override environment variables. Flush and close the SDK before a service stops, a command-line program exits, or a test completes.
+Create one `ObservabilitySdk` per process in the usual case. The example uses explicit builder settings; see the [configuration guide](configuration.md) for environment variables, defaults and application-managed files. Builder values override corresponding environment variables. Flush and close the SDK before a service stops, a command-line program exits, or a test completes.
 
 ```java
 try (var sdk = ObservabilitySdk.start(SdkConfig.builder()

@@ -16,6 +16,10 @@ This describes the SDK and its optional modules; it does not guarantee availabil
 
 See [A2A](../../observability-sdk-a2a-java/README.md), [LLM](../../observability-sdk-a2at-llm/README.md) and [Log4j2](../../observability-sdk-log4j2/README.md) for exact APIs and stream boundaries. General logs use general-log rules rather than the structured business-signal allowlist.
 
+## Choose and verify an integration
+
+Check the actual A2A and adapter versions, then locate transport, handler and LLMClient construction. Where official A2A instrumentation already exists, use the SDK's existing-span enrichment entry points to add business attributes; the original instrumentation still creates and ends the span. When using the wrappers in the table, inject the wrapped object into the actual call path. Choose one span-creating integration for each entry point. For a known request, compare client and server trace IDs, span kinds, business attributes and signal counts; also exercise completion, failure and cancellation for streams.
+
 ## Complaint demo validation (2026-12-08)
 
 An isolated copy of `observability-center` commit `83563e4` used the core, A2A and LLM adapters built as `0.1.0-userstudy-SNAPSHOT` from SDK branch commit `5efe818`. Workflow Engine came from the local `0.1.0-collection-SNAPSHOT` JAR (SHA-256 `7fc6e3a3d4f16b83ba9960c88cb190b1df12fc761bbd71ddad2a30a63a33de3c`; its source commit was not established). A2A Java was `1.2.0.Final`; Collector `0.139.0` used only a debug exporter.

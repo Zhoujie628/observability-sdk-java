@@ -12,6 +12,10 @@ This document organizes the raw observability signals recorded in the [Signal Ca
 
 **Counting rule for A2A protocol spans**: The proposed queries count the SERVER side to avoid duplicates and use CLIENT for special outbound calls. This requires actual instrumentation to produce and correlate the relevant spans. Stream events can use different relationships; verify real traces and span links. Missing sides or token attributes do not imply zero or complete data.
 
+## Verify sources before use
+
+For each view, check whether the application recorded the required counts, durations, terminal states and token attributes, whether the Collector retained them and whether the backend supports the query. `P` denotes an illustrative window rather than a complete executable PromQL expression; replace metric names, labels, windows and aggregation with values for the actual backend. Handle a zero denominator, missing data, short-lived instance restarts and unsampled traces explicitly; missing values are not automatically zero.
+
 ## Dimension structure
 
 ```
@@ -150,7 +154,7 @@ One agent in the run (`gen_ai.agent.name="<name>"`).
 | Ratio aggregation | Prometheus/Thanos | Evaluate `increase()` over the whole period at the end of the natural period and divide two series from the same source (for example, completed ÷ total) |
 | Percentile aggregation | Prometheus/Thanos | Sum `_bucket` over the whole period, then compute p50 / p95 / p99 with `histogram_quantile` |
 | Cross-metric ratio | Prometheus/Thanos | Divide series from different metrics after `increase()` over the whole period |
-| Exemplar query | Prometheus | Query `/api/v1/query_exemplars` by `trace_id` to get the Histogram / Counter samples of the run and cross-check values; Exemplars are evicted by capacity, keep only recent data, and are only a subset of samples, so they are not a source of terminal states |
+| Exemplar query | Prometheus | Query `/api/v1/query_exemplars` with a metric selector and time range, then inspect returned exemplar labels for a trace; only some samples have exemplars, and they are not a source of terminal states |
 | Trace aggregation | Jaeger | Locate the root Span by `workflow.id` and count the Spans under its Trace, with their durations and statuses; A2A protocol Spans are taken from the SERVER side only (see the counting rule); `-event` / `-end` Spans are children of the streaming / subscription call and are correlated through parent-child trace context, and A2A calls are correlated by `task_id` |
 
 ## Cross-dimension drill-down
