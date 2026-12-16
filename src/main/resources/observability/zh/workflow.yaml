@@ -24,7 +24,7 @@ metrics:
     description: '单次工作流从启动到终态的端到端耗时分布'
     type: histogram
     value_type: number
-    unit: ms
+    unit: s
     attributes:
       allowed: [workflow.type, workflow.status, workflow.automated]
       required: [workflow.type, workflow.status]
@@ -44,7 +44,7 @@ metrics:
     description: '工作流步骤执行耗时分布（维度：步骤终态 × Agent）'
     type: histogram
     value_type: number
-    unit: ms
+    unit: s
     attributes:
       allowed: [workflow.step.status, gen_ai.agent.name]
       required: [workflow.step.status, gen_ai.agent.name]
@@ -70,7 +70,7 @@ traces:
   step:
     name_prefix: step.
     source: openan
-    description: '工作流步骤 Span，名称为前缀 gen_ai.agent.a2at.step. 加步骤名'
+    description: '工作流步骤 Span，名称为 step. 加步骤名'
     attributes:
       allowed: [workflow.step.name, workflow.step.id, workflow.step.status, workflow.step.owner_agent, workflow.step.automated]
       required: [workflow.step.name, workflow.step.id, workflow.step.status]

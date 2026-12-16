@@ -54,6 +54,10 @@ public final class Definitions {
     public static final Map<String, Metric> METRICS = CONFIGURATION.metrics();
     public static Signal span(String name, Signal extension) {
         if (extension == null) return eventAttributes(name) ? A2A.streamEventSpan() : A2A.span();
+        if (STREAM_EVENT.equals(name) || STREAM_ERROR.equals(name) || "SendPushNotification".equals(name)) {
+            Signal base = eventAttributes(name) ? A2A.streamEventSpan() : A2A.span();
+            return new Signal(extension.extension(), union(base.attributes(), Set.of("extension.name")), Set.of("extension.name"));
+        }
         if (!MESSAGE_SPAN.equals(name) && !STREAM_SPAN.equals(name)) throw new IllegalArgumentException();
         return new Signal(extension.extension(), union(A2A.span().attributes(), extension.attributes()), extension.required());
     }

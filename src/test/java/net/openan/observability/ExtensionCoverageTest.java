@@ -75,8 +75,8 @@ class ExtensionCoverageTest {
             assertEquals("ACCEPT", n.get(str("negotiation.result"))); assertEquals("PROPOSE", n.get(str("negotiation.performative")));
             assertEquals(4L, logs.getFinishedLogRecordItems().get(1).getAttributes().get(lng("negotiation.max_rounds")));
             Attributes notification = spans.getFinishedSpanItems().get(2).getAttributes();
-            assertEquals("topic", notification.get(str("notification.topic"))); assertEquals("https://example.com/path", notification.get(str("push.notification.url")));
-            assertEquals("https://example.com/path", logs.getFinishedLogRecordItems().get(2).getAttributes().get(str("push.notification.url")));
+            assertEquals("topic", notification.get(str("notification.topic"))); assertEquals("https://user:pass@example.com/path?token=abc", notification.get(str("push.notification.url")));
+            assertEquals("https://user:pass@example.com/path?token=abc", logs.getFinishedLogRecordItems().get(2).getAttributes().get(str("push.notification.url")));
             Attributes auth = spans.getFinishedSpanItems().get(3).getAttributes();
             assertEquals("EXECUTE", auth.get(str("authorization.stage"))); assertEquals("create", auth.get(str("authorization.policy.operation.type")));
             for (int i = 0; i < 4; i++) {
@@ -143,18 +143,17 @@ class ExtensionCoverageTest {
                 "negotiation.rounds", Map.of("negotiation.id", "n", "negotiation.result", "accept"),
                 "negotiation.count", Map.of("negotiation.result", "accept"),
                 "notification.count", Map.of("notification.topic", "t", "notification.result", "sent"),
-                "authorization.preauthorize.count", Map.of("authorization.policy.operation.type", "create", "authorization.result", "allowed"),
-                "authorization.preauthorize.duration", Map.of("authorization.policy.operation.type", "create", "authorization.result", "denied"),
-                "authorization.execute.count", Map.of("authorization.policy.operation.type", "create", "authorization.result", "allowed"));
+                "authorization.count", Map.of("authorization.stage", "preauthorize", "authorization.policy.operation.type", "create", "authorization.result", "allowed"),
+                "authorization.duration", Map.of("authorization.stage", "execute", "authorization.policy.operation.type", "create", "authorization.result", "denied"));
             inputs.forEach((id, attrs) -> o.metric(id, 2, attrs));
             o.metric("task.duration", new BigDecimal("-1e-400"), Map.of("task.type", "t"));
             o.metric("negotiation.count", 999, Map.of("negotiation.round", 1));
             o.metric("task.count", 999, Map.of("task.type", "x", "notification.result", "sent"));
-            var data = reader.collectAllMetrics(); assertEquals(8, data.size());
+            var data = reader.collectAllMetrics(); assertEquals(7, data.size());
             for (var metric : data) {
                 String id = metric.getName().substring(P.length());
-                boolean histogram = Set.of("task.duration", "negotiation.rounds", "authorization.preauthorize.duration").contains(id);
-                assertEquals(id.equals("negotiation.rounds") ? "{round}" : id.endsWith("duration") ? "ms" : "", metric.getUnit());
+                boolean histogram = Set.of("task.duration", "negotiation.rounds", "authorization.duration").contains(id);
+                assertEquals(id.equals("negotiation.rounds") ? "{round}" : id.endsWith("duration") ? "s" : "", metric.getUnit());
                 var point = histogram ? metric.getHistogramData().getPoints().iterator().next() : metric.getLongSumData().getPoints().iterator().next();
                 assertEquals(inputs.get(id).size(), point.getAttributes().size());
                 inputs.get(id).forEach((key, val) -> assertEquals(val, point.getAttributes().get(str(key))));

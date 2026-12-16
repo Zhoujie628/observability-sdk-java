@@ -16,9 +16,9 @@ services:
     command:
       - --config.file=/etc/prometheus/prometheus.yaml
       - --storage.tsdb.path=/prometheus
-      - --storage.tsdb.retention.time=48h
+      - --storage.tsdb.retention.time=1y
       - --storage.tsdb.min-block-duration=2h
-      - --storage.tsdb.max-block-duration=2h
+      - --storage.tsdb.max-block-duration=31d
       - --web.enable-lifecycle
       - --web.enable-otlp-receiver
       - --enable-feature=exemplar-storage,native-histograms

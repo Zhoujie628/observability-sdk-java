@@ -48,7 +48,7 @@ class ObservabilityTest {
         .setTracerProvider(SdkTracerProvider.builder().addSpanProcessor(SimpleSpanProcessor.create(spans)).build())
         .setMeterProvider(SdkMeterProvider.builder().registerMetricReader(metrics).build())
         .setLoggerProvider(SdkLoggerProvider.builder().addLogRecordProcessor(SimpleLogRecordProcessor.create(logs)).build()).build();
-    final Observability observe = new Observability(sdk);
+    final Observability observe = new Observability(sdk, new java.util.concurrent.atomic.AtomicBoolean(true), true, true);
     @AfterEach void close() { sdk.close(); }
 
     @Test void debugDiagnosticsShowOnlyKnownAttributeAndCaller() {
@@ -88,7 +88,7 @@ class ObservabilityTest {
     }
 
     @Test void payloadPolicyOmitsA2aContentsWithoutChangingValidationOrOtherLogs() {
-        var restricted = new Observability(sdk, new java.util.concurrent.atomic.AtomicBoolean(true), false);
+        var restricted = new Observability(sdk, new java.util.concurrent.atomic.AtomicBoolean(true), false, false);
         var attributes = Map.<String, Object>of("extension.name", "task-t", "task.type", "test",
             "request", "request-secret", "operation.name", "SendMessage");
         try (var span = restricted.trace("SendMessage", SignalKind.CLIENT, attributes)) {
@@ -112,7 +112,7 @@ class ObservabilityTest {
         Map<String, String> attrs = Map.of("extension.name", "TASK-T", "task.type", "diagnosis", "task.object", "demo");
         ObservationSpan span = observe.trace("SendMessage", SignalKind.CLIENT, attrs);
         observe.log("message", LogSeverity.INFO, "token=abc https://u:p@example.com/path?token=x", attrs, span);
-        observe.metric("task.duration", 42000, Map.of("task.type", "diagnosis", "task.object", "demo"), span);
+        observe.metric("task.duration", 42, Map.of("task.type", "diagnosis", "task.object", "demo"), span);
         observe.metric("task.count", 1, Map.of("task.type", "diagnosis", "task.status", "completed"), span);
         span.ok(); span.end(); span.end();
         var data = spans.getFinishedSpanItems().get(0);
@@ -127,9 +127,9 @@ class ObservabilityTest {
         assertFalse(log.getBody().asString().contains("?token"));
         assertFalse(log.getBody().asString().contains("u:p"));
         MetricData duration = metric("task.duration");
-        assertEquals("ms", duration.getUnit());
+        assertEquals("s", duration.getUnit());
         var point = duration.getHistogramData().getPoints().iterator().next();
-        assertEquals(1, point.getCount()); assertEquals(42000, point.getSum());
+        assertEquals(1, point.getCount()); assertEquals(42, point.getSum());
         var exemplar = point.getExemplars().get(0);
         assertEquals(data.getTraceId(), exemplar.getSpanContext().getTraceId());
         assertEquals(data.getSpanId(), exemplar.getSpanContext().getSpanId());
@@ -286,6 +286,10 @@ class ObservabilityTest {
         observe.metric("unknown", 1, task());
         observe.metric("task.count", 1, Map.of());
         observe.metric("task.count", 999, Map.of("task.type", "x", "extension.name", "task-t"));
+        observe.metric("authorization.count", 1, Map.of("authorization.result", "allowed"));
+        observe.metric("authorization.duration", 1, Map.of("authorization.policy.operation.type", "create"));
+        observe.metric("authorization.preauthorize.count", 1, Map.of("authorization.stage", "preauthorize"));
+        observe.metric("authorization.execute.count", 1, Map.of("authorization.stage", "execute"));
         assertTrue(spans.getFinishedSpanItems().isEmpty());
         assertTrue(logs.getFinishedLogRecordItems().isEmpty());
         assertTrue(metrics.collectAllMetrics().isEmpty());

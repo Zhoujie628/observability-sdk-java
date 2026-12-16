@@ -6,7 +6,7 @@
 
 异步任务可用 `TraceContextPropagation.capture()` 和 `wrap(context, task)` 传播当前上下文，也可包装 Executor，在任务提交时捕获上下文。跨进程或长周期任务需要由应用把 W3C 请求头与任务标识一起保存、传递和恢复；SDK 不负责任务存储、Webhook 身份认证或业务任务匹配。Webhook 没有对应上下文时，SDK 无法自动把它接回早先的 Trace。
 
-结构化信号和通用日志被拒绝时，SDK 会输出固定原因码，不包含调用方提供的信号名、属性值、正文或异常消息。`logRecord` 是通用 OpenTelemetry 日志接口，属性按通用日志规则处理，不使用结构化信号白名单。异常事件包含异常类型和清理后的消息；`ObservationSpan.error` 不导出堆栈。通用日志会按凭据相关字段名脱敏，但这些规则无法识别所有秘密或个人信息，调用方仍应避免传入敏感内容。
+结构化信号和通用日志被拒绝时，SDK 会输出固定原因码，不包含调用方提供的信号名、属性值、正文或异常消息。`logRecord` 是通用 OpenTelemetry 日志接口，属性按通用日志规则处理，不使用结构化信号白名单。异常事件包含异常类型和消息；`ObservationSpan.error` 不导出堆栈。记录的内容可能包含敏感信息，调用方应避免传入此类信息。
 
 Trace 和 Log 的批处理队列位于内存中。导出重试、`flush()` 或 Collector 下游的持久队列不能保证 Collector 不可达期间或应用重启后的数据送达；SDK 目前没有本地持久队列或重放。
 
@@ -22,7 +22,7 @@ Trace 和 Log 的批处理队列位于内存中。导出重试、`flush()` 或 C
 
 | 分类 | Trace | Metric | Log | 定义文件 |
 |---|---|---|---|---|
-| A2A / A2A-T | A2A 消息、任务和流式调用；四种 A2A-T 扩展 | 2 项 A2A 指标、8 项 A2A-T 指标 | `message` | [`a2at.yaml`](src/main/resources/observability/zh/a2at.yaml) |
+| A2A / A2A-T | A2A 消息、任务和流式调用；四种 A2A-T 扩展 | 2 项 A2A 指标、7 项 A2A-T 指标 | `message` | [`a2at.yaml`](src/main/resources/observability/zh/a2at.yaml) |
 | Workflow | `workflow`、`step.<name>` | `workflow.duration`、`workflow.count`、`step.duration`、`step.count` | Workflow 与 Step 事件 | [`workflow.yaml`](src/main/resources/observability/zh/workflow.yaml) |
 | Agent | `substep.<name>` | `substep.duration`、`substep.count`、`gen_ai.client.inference.usage.input_tokens` / `output_tokens` | Agent 生命周期与 Substep 事件 | [`agent.yaml`](src/main/resources/observability/zh/agent.yaml) |
 
@@ -142,9 +142,9 @@ try (var sdk = ObservabilitySdk.start(SdkConfig.builder()
             "gen_ai.token.modality", "text",
             "gen_ai.agent.name", "diagnosis-agent",
             "gen_ai.request.model", "model-1"));
-        observe.log("agent.lcm", LogSeverity.INFO, "agent running", Map.of(
+        observe.log("agent.lcm", LogSeverity.INFO, "agent online", Map.of(
             "gen_ai.agent.name", "diagnosis-agent",
-            "agent.state", "running"), span);
+            "agent.state", "online"), span);
         span.ok();
     }
 
@@ -184,7 +184,7 @@ try (var scope = TraceContextPropagation.extractToCurrent(requestHeaders, header
 
 - A2A Trace 支持 `SendMessage`、`SendStreamingMessage`、`SendStreamingMessage-event`、`SendStreamingMessage-end` 与各任务操作（`GetTask`、`CancelTask`、`ListTasks`、`SubscribeToTask` 及推送通知配置操作）；有有效上下文时，流式和订阅的事件 / 结束 Span 是对应调用 Span 的子 Span。
 - A2A 指标为 `gen_ai.client.operation.duration` 与 `gen_ai.agent.a2a.streaming.duration`，均要求 `operation.name`。
-- A2A-T 包含 Task-T、Negotiation-T、Notification-T、Authorization-T 四种扩展，以及 `task.duration`、`task.count`、`negotiation.rounds`、`negotiation.count`、`notification.count` 和三项 Authorization 指标。
+- A2A-T 包含 Task-T、Negotiation-T、Notification-T、Authorization-T 四种扩展，以及 `task.duration`、`task.count`、`negotiation.rounds`、`negotiation.count`、`notification.count` 和两项 Authorization 指标（`authorization.count`、`authorization.duration`）。
 - `SendMessage`、`SendStreamingMessage` 和 `message` 使用 `extension.name` 选择对应扩展属性。Task-T 的 `task.type` 必填且不能为空。
 
 ### Workflow
@@ -202,6 +202,8 @@ try (var scope = TraceContextPropagation.extractToCurrent(requestHeaders, header
 短属性名和带 `gen_ai.agent.a2at.` 前缀的属性名都可传入，SDK 导出时使用 YAML 中的 OTel 名称。同一属性同时使用短名和全名时，该条信号会被拒绝。非法 Trace、Metric 或 Log 不会发送到 Collector，并会输出不带输入值的诊断日志。
 
 `SdkConfig.builder().captureA2aPayloads(false)` 会在校验原始输入后省略 A2A Span 的 `request`、`response` 属性，并将结构化 `message` 日志正文替换为 `[REDACTED]`。为兼容现有使用，默认值为 `true`。该设置不处理其他属性、通用日志、异常消息或其他 SDK 产生的数据。请在启动前配置；更改时需新建 SDK 实例。
+
+`SdkConfig.builder().redactSensitiveData(true)` 对字符串属性值和日志正文执行脱敏：遮蔽 bearer token、密码、API key、Authorization 头与 URL 中的用户凭据。默认值为 `false`。请在启动前配置；更改时需新建 SDK 实例。
 
 ## OTLP 配置
 

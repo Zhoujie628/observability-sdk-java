@@ -6,7 +6,7 @@ This reference describes the public API in the current `0.1.0-SNAPSHOT` build. I
 
 ## Package and entry point
 
-All public classes are in `net.openan.observability`. Create one `ObservabilitySdk` when the application starts and close it when the application stops.
+Core APIs are in `net.openan.observability`; optional adapters use their own packages. Create an `ObservabilitySdk` at startup and close it at shutdown. The example uses explicit builder values; see the [configuration guide](configuration.md) for environment variables, defaults and application-managed files.
 
 ```java
 import net.openan.observability.ObservabilitySdk;
@@ -27,6 +27,8 @@ try (var sdk = ObservabilitySdk.start(SdkConfig.builder()
 ### `start(SdkConfig config)`
 
 Creates the SDK, OTLP trace/metric/log exporters, and batch processors. `config` must not be `null`.
+
+On start, the SDK sets the OpenTelemetry `service.instance.id` resource attribute so multiple instances of the same `service.name` can be distinguished in the backend. The value is taken, in order, from an existing `service.instance.id` on the default `Resource`, the `OTEL_RESOURCE_ATTRIBUTES` environment variable (`service.instance.id=...`; URL-decoded, `+` preserved), or a randomly generated UUID. Blank values, decode failures, and values longer than 200 characters fall back to a fresh UUID. The value is fixed at startup and cannot be changed by `updateExporters`.
 
 ### `observe()`
 
@@ -76,6 +78,7 @@ Create a builder through `SdkConfig.builder()`. Explicit builder values take pre
 |---|---|---|---|
 | `endpoint(String)` | `OTEL_EXPORTER_OTLP_ENDPOINT` | gRPC: `http://localhost:4317`; HTTP/Protobuf: `http://localhost:4318` | Collector base address |
 | `protocol(String)` | `OTEL_EXPORTER_OTLP_PROTOCOL` | `grpc` | `grpc` or `http/protobuf` |
+| — | `OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION` | `explicit_bucket_histogram` | Also accepts `base2_exponential_bucket_histogram`; environment only, set before startup |
 | `serviceName(String)` | `OTEL_SERVICE_NAME` | `unknown_service` | OpenTelemetry `service.name` resource attribute |
 | `metricInterval(Duration)` | `OTEL_METRIC_EXPORT_INTERVAL` | 60 seconds | Periodic metric export interval |
 | `headers(Map<String,String>)` | `OTEL_EXPORTER_OTLP_HEADERS` | none | Replaces all request headers |
@@ -83,7 +86,6 @@ Create a builder through `SdkConfig.builder()`. Explicit builder values take pre
 | `trustedCertificate(Path)` | `OTEL_EXPORTER_OTLP_CERTIFICATE` | system trust store | PEM or DER X.509 CA; requires `https` |
 | `clientCertificate(Path)` + `clientPrivateKey(Path)` | — | none | mutual-TLS client certificate and its PEM private key; requires `https` |
 | `exportTimeout(Duration)` | `OTEL_EXPORTER_OTLP_TIMEOUT` | 10 seconds | Timeout for one OTLP export batch; zero means no exporter deadline |
-| `captureA2aPayloads(boolean)` | — | `true` | `false` omits A2A request/response span attributes and replaces structured message-log bodies; does not protect other content |
 | `enabled(boolean)` | — | `true` | Initial runtime recording state |
 | `spanBatch(BatchConfig)` | — | 2048 / 512 / 5s / 30s | Trace queue size, batch size, delay, and processor timeout |
 | `logBatch(BatchConfig)` | — | 2048 / 512 / 1s / 30s | Log queue size, batch size, delay, and processor timeout |
@@ -191,12 +193,12 @@ Records a metric sample. Values must be finite and non-negative; counters accept
 The default overload uses the current context. For asynchronous callbacks or other cases where the source span is no longer current, provide the `ObservationSpan` that produced the measurement. The SDK supplies its context to OTel Metrics; when the span is sampled and the backend stores Exemplars, both Histogram and Counter metric samples can carry its Trace ID and Span ID (Counter aggregation exports Exemplars in OTel Java 1.56.0 and later; this project uses 1.68.0).
 
 ```java
-observe.metric("workflow.duration", 180, Map.of(
+observe.metric("workflow.duration", 0.18, Map.of(
     "workflow.type", "fault-diagnosis",
     "workflow.status", "completed"));
 
 // Associates this metric with span for Exemplar-based trace navigation.
-observe.metric("task.duration", 42_000, Map.of("task.type", "diagnosis"), span);
+observe.metric("task.duration", 42, Map.of("task.type", "diagnosis"), span);
 ```
 
 ### `log`
@@ -218,9 +220,9 @@ Records a structured log. When `span` or `context` is supplied, the log is assoc
 `logRecord(LogSeverity, String, Map)` emits a general OpenTelemetry LogRecord with the current context. The overload
 `logRecord(String eventName, LogSeverity severity, String body, Map attributes, Instant timestamp, Throwable exception, Context context)`
 lets the caller provide these values explicitly. The event name is stored in the standard LogRecord EventName field;
-the SDK does not copy it to an `event.name` attribute. This API does not use the structured A2A-T log-name whitelist,
-but its attributes still pass the SDK's general-log validation and sanitization rules. A supplied exception adds its
-type and sanitized message.
+the SDK does not copy it to an `event.name` attribute. When `timestamp` is `null`, the SDK sets the LogRecord timestamp
+to `Instant.now()` at the moment of the call; pass an explicit `Instant` to preserve a source event time. This API does
+not use the structured A2A-T log-name whitelist, but its attributes still follow the SDK's general-log validation rules. A supplied exception adds its type and message.
 
 ## `ObservationSpan`
 
@@ -293,6 +295,28 @@ the carrier to the correct task. The SDK does not provide durable task storage o
 the matching W3C context. `extract` returns a context without making it current; `extractToCurrent` returns a `Scope`
 that must be closed after the inbound operation.
 
+## A2A span adaptation and low-level access
+
+### `enrichA2ASpan(Span, String, Map)`
+
+Populates A2A protocol attributes (`gen_ai.agent.a2a.operation.name`, etc.) on an existing OpenTelemetry Span. Returns `true` when conversion and attribute write succeeded; unconfigured attributes are discarded. Returns `false` when the SDK is disabled, the span is `null` or not recording, the name is not an A2A span name, or the attributes fail validation. Used internally by the A2A integration modules; application code rarely needs to call it directly.
+
+### `borrowA2ASpan(Span, String, Map)`
+
+Similar to `enrichA2ASpan` but returns an `ObservationSpan` handle so the caller can continue operating on it (set status, end). Returns `null` when the SDK is disabled, the span is `null` or not recording, the name is not an A2A span name, or the attributes fail validation — callers must null-check. The returned handle is *borrowed*: closing it (or calling `end()`) does **not** end the underlying span; the span's owner is responsible for ending it. Attributes written through the handle after the owner has ended the span cannot be exported. Used by A2A integration modules to bring an external Span under SDK management.
+
+### `openTelemetry()`
+
+Returns the SDK's internal `OpenTelemetry` instance for advanced use cases that require direct OTel API access (e.g., custom SpanProcessor or exporter).
+
+### `isEnabled()`
+
+Returns whether the `Observability` facade is currently enabled. It is the same `enabled` switch that `sdk.setEnabled(boolean)` controls; convenient when the `ObservabilitySdk` handle is not in scope at the call site.
+
+### `A2AStreamCancellation.makeCurrent()` / `makeCurrent(String extension)`
+
+`ObservabilitySdk.start()` automatically registers `A2AStreamCancellation` as a `SpanProcessor`. Inside a `try (var scope = A2AStreamCancellation.makeCurrent())` block, a `SendStreamingMessage-end` SERVER span created by the official A2A server is marked with `a2a.stream.cancelled=true` and `gen_ai.agent.a2a.operation.name=SendStreamingMessage`. The `makeCurrent(String extension)` overload additionally sets `gen_ai.agent.a2at.extension.name` when the supplied extension name matches a known A2A-T extension (`task-t`, `negotiation-t`, `notification-t`, `authorization-t`); unknown extensions are silently ignored. The flag only affects SERVER `SendStreamingMessage-end` spans; other spans are untouched. A2A server integrations call this around the official cancel method; application code does not normally call it.
+
 ## Optional integration modules
 
 These adapters are separate Maven artifacts; they are not included in the core `observability-sdk` JAR.
@@ -332,9 +356,7 @@ responses or the Task lifecycle.
 
 ### A2A-T LLM token usage
 
-`observability-sdk-a2at-llm` provides `ObservedLlmClient`. Configure the actual provider, operation, modality, agent,
-and requested model, then wrap the application's `LLMClient`. It records non-negative token counts returned in the response. A2A-T may return zeroes when provider usage is missing, so these values cannot be distinguished from reported zeroes. An optional listener exposes the observed counts to the
-application.
+`observability-sdk-a2at-llm` provides `ObservedLlmClient`. It does not record Agent token metrics. The optional `BiConsumer<Long, Long>` listener receives input and output counts only when both are present and non-negative. The caller must associate these counts with the appropriate A2A span and lifecycle. The delegate response is unchanged; provider errors propagate and listener errors are ignored. A2A-T may substitute zero for missing provider usage, so a returned zero is not proof of reported usage. The existing constructor arguments remain required for compatibility.
 
 ### Log4j2 bridge
 
@@ -349,7 +371,7 @@ The runtime loads the complete allowlists, required attributes, types, and metri
 
 | Category | Traces | Metrics | Logs |
 |---|---|---|---|
-| A2A / A2A-T | `SendMessage`, `SendStreamingMessage`, `SendStreamingMessage-event`, `SendStreamingMessage-end`, `GetTask`, `CancelTask`, `ListTasks`, `SubscribeToTask`, push-notification config operations | Two A2A metrics and eight Task-T / Negotiation-T / Notification-T / Authorization-T metrics | `message` |
+| A2A / A2A-T | `SendMessage`, `SendStreamingMessage`, `SendStreamingMessage-event`, `SendStreamingMessage-end`, `GetTask`, `CancelTask`, `ListTasks`, `SubscribeToTask`, push-notification config operations | Two A2A metrics and seven Task-T / Negotiation-T / Notification-T / Authorization-T metrics | `message` |
 | Workflow | `workflow`, `step.<name>` | `workflow.duration`, `workflow.count`, `step.duration`, `step.count` | `workflow`, `step` |
 | Agent | `substep.<name>` | `substep.duration`, `substep.count`, `gen_ai.client.inference.usage.input_tokens` / `output_tokens` | `agent.lcm`, `substep` |
 

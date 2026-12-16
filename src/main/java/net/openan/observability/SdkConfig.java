@@ -51,6 +51,7 @@ public final class SdkConfig {
     final byte[] clientPrivateKey;
     final boolean enabled;
     final boolean captureA2aPayloads;
+    final boolean redactSensitiveData;
     final BatchConfig spanBatch;
     final BatchConfig logBatch;
     private final Map<String, String> sources;
@@ -145,6 +146,7 @@ public final class SdkConfig {
         }
         enabled = builder.enabled;
         captureA2aPayloads = builder.captureA2aPayloads;
+        redactSensitiveData = builder.redactSensitiveData;
         spanBatch = builder.spanBatch;
         logBatch = builder.logBatch;
         sources = Map.of(
@@ -174,6 +176,7 @@ public final class SdkConfig {
             Map.entry("histogramAggregation", histogramAggregation),
             Map.entry("histogramAggregationSource", sources.get("histogramAggregation")),
             Map.entry("captureA2aPayloads", Boolean.toString(captureA2aPayloads)),
+            Map.entry("redactSensitiveData", Boolean.toString(redactSensitiveData)),
             Map.entry("endpointSource", sources.get("endpoint")), Map.entry("protocolSource", sources.get("protocol")),
             Map.entry("serviceNameSource", sources.get("serviceName")), Map.entry("metricIntervalSource", sources.get("metricInterval")),
             Map.entry("exportTimeoutSource", sources.get("exportTimeout")), Map.entry("headersSource", sources.get("headers")));
@@ -296,6 +299,7 @@ public final class SdkConfig {
         private Path clientPrivateKey;
         private boolean enabled = true;
         private boolean captureA2aPayloads = true;
+        private boolean redactSensitiveData;
         private BatchConfig spanBatch = BatchConfig.builder().build();
         private BatchConfig logBatch = BatchConfig.builder().scheduleDelay(Duration.ofSeconds(1)).build();
 
@@ -385,6 +389,7 @@ public final class SdkConfig {
          * Other attributes, logs and exception messages are not affected.
          */
         public Builder captureA2aPayloads(boolean value) { captureA2aPayloads = value; return this; }
+        public Builder redactSensitiveData(boolean value) { redactSensitiveData = value; return this; }
 
         /** Sets trace batch queue, batch-size, schedule-delay, and processor-timeout settings. */
         public Builder spanBatch(BatchConfig value) {

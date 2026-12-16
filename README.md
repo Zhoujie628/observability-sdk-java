@@ -8,7 +8,7 @@ For a durable task, `TaskTraceContext.capture(Context.current())` returns an opt
 
 Rejected structured signals and general logs produce a local diagnostic warning containing a fixed `reason` code. The SDK does not include caller-supplied names, attribute values, bodies or exception messages in these warnings. `logRecord` remains a general OpenTelemetry log API: its attributes follow the general-log value rules rather than the structured signal whitelist. These diagnostics do not themselves guarantee that a log exporter is operational.
 
-Exception events contain the exception type and sanitized message; stack traces are not exported through `ObservationSpan.error`. General-log attributes with credential-related keys are redacted. These heuristics do not identify every possible secret or personal identifier, so callers should still avoid passing sensitive content.
+Exception events contain the exception type and message; stack traces are not exported through `ObservationSpan.error`. Recorded values may contain sensitive content, so callers should avoid passing it.
 
 Trace and log batch queues are in memory. An exporter retry, flush, or a persistent queue in a downstream Collector does not guarantee delivery while the Collector itself is unreachable or across an application restart. The SDK does not currently implement a durable local queue or replay; deployments requiring that guarantee need a separately designed and tested local durable forwarding path.
 
@@ -31,7 +31,7 @@ Application code ──> Observability SDK ──> OpenTelemetry SDK ──OTLP�
 
 | Category | Traces | Metrics | Logs | Definition |
 |---|---|---|---|---|
-| A2A / A2A-T | A2A messages, tasks, and streaming calls; four A2A-T extensions | 2 A2A metrics and 8 A2A-T metrics | `message` | [Runtime definition](src/main/resources/observability/zh/a2at.yaml) |
+| A2A / A2A-T | A2A messages, tasks, and streaming calls; four A2A-T extensions | 2 A2A metrics and 7 A2A-T metrics | `message` | [Runtime definition](src/main/resources/observability/zh/a2at.yaml) |
 | Workflow | `workflow`, `step.<name>` | `workflow.duration`, `workflow.count`, `step.duration`, `step.count` | Workflow and step events | [Runtime definition](src/main/resources/observability/zh/workflow.yaml) |
 | Agent | `substep.<name>` | `substep.duration`, `substep.count`, `gen_ai.client.inference.usage.input_tokens` / `output_tokens` | Agent lifecycle and substep events | [Runtime definition](src/main/resources/observability/zh/agent.yaml) |
 
@@ -115,7 +115,7 @@ try (var sdk = ObservabilitySdk.start(SdkConfig.builder()
     try (var span = observe.trace("SendMessage", SignalKind.CLIENT, task)) {
         observe.log("message", LogSeverity.INFO,
             "diagnosis completed", task, span);
-        observe.metric("task.duration", 42_000, Map.of("task.type", "diagnosis"));
+        observe.metric("task.duration", 42, Map.of("task.type", "diagnosis"));
         observe.metric("task.count", 1, Map.of("task.type", "diagnosis"));
         span.ok();
     }
@@ -146,9 +146,9 @@ try (var sdk = ObservabilitySdk.start(SdkConfig.builder()
             "gen_ai.token.modality", "text",
             "gen_ai.agent.name", "diagnosis-agent",
             "gen_ai.request.model", "model-1"));
-        observe.log("agent.lcm", LogSeverity.INFO, "agent running", Map.of(
+        observe.log("agent.lcm", LogSeverity.INFO, "agent online", Map.of(
             "gen_ai.agent.name", "diagnosis-agent",
-            "agent.state", "running"), span);
+            "agent.state", "online"), span);
         span.ok();
     }
 
@@ -188,7 +188,7 @@ try (var scope = TraceContextPropagation.extractToCurrent(requestHeaders, header
 
 - A2A traces support `SendMessage`, `SendStreamingMessage`, `SendStreamingMessage-event`, `SendStreamingMessage-end`, and the task operations (`GetTask`, `CancelTask`, `ListTasks`, `SubscribeToTask`, and the push-notification config operations). Streaming and subscription event/end spans are children of their call span when a valid context is available.
 - The A2A metrics are `gen_ai.client.operation.duration` and `gen_ai.agent.a2a.streaming.duration`; both require `operation.name`.
-- A2A-T includes Task-T, Negotiation-T, Notification-T, and Authorization-T. Metrics include `task.duration`, `task.count`, `negotiation.rounds`, `negotiation.count`, `notification.count`, and three Authorization metrics.
+- A2A-T includes Task-T, Negotiation-T, Notification-T, and Authorization-T. Metrics include `task.duration`, `task.count`, `negotiation.rounds`, `negotiation.count`, `notification.count`, and two Authorization metrics (`authorization.count`, `authorization.duration`).
 - `SendMessage`, `SendStreamingMessage`, and `message` use `extension.name` to select extension attributes. Task-T requires a non-blank `task.type`.
 
 ### Workflow
@@ -206,6 +206,8 @@ try (var scope = TraceContextPropagation.extractToCurrent(requestHeaders, header
 Short attribute names and `gen_ai.agent.a2at.`-prefixed attribute names are both accepted; the SDK exports the OpenTelemetry name declared in YAML. A signal is rejected if the same attribute is supplied in both forms. Rejected traces, metrics, and logs are not sent to the Collector, and diagnostics do not include input values.
 
 `SdkConfig.builder().captureA2aPayloads(false)` omits the A2A `request` and `response` span attributes and replaces structured `message` log bodies with `[REDACTED]`, after validating the original input. It defaults to `true` for compatibility. The setting does not filter other attributes, general logs, exception messages, or telemetry sent through other SDKs. Set it before startup; changing it requires a new SDK instance.
+
+`SdkConfig.builder().redactSensitiveData(true)` redacts bearer tokens, passwords, API keys, Authorization headers, and URL user credentials in string attribute values and log bodies. It defaults to `false`. Set it before startup; changing it requires a new SDK instance.
 
 ## OTLP configuration
 

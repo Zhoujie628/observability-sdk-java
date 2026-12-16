@@ -46,9 +46,8 @@ public final class SignalNames {
     }
     /** Metric input names. */
     public static final class Metric {
-        public static final String AUTHORIZATION_EXECUTE_COUNT = "authorization.execute.count";
-        public static final String AUTHORIZATION_PREAUTHORIZE_COUNT = "authorization.preauthorize.count";
-        public static final String AUTHORIZATION_PREAUTHORIZE_DURATION = "authorization.preauthorize.duration";
+        public static final String AUTHORIZATION_COUNT = "authorization.count";
+        public static final String AUTHORIZATION_DURATION = "authorization.duration";
         public static final String GEN_AI_AGENT_A2A_STREAMING_DURATION = "gen_ai.agent.a2a.streaming.duration";
         public static final String GEN_AI_CLIENT_INFERENCE_USAGE_INPUT_TOKENS = "gen_ai.client.inference.usage.input_tokens";
         public static final String GEN_AI_CLIENT_INFERENCE_USAGE_OUTPUT_TOKENS = "gen_ai.client.inference.usage.output_tokens";

@@ -44,6 +44,13 @@ try (var parentScope = parent.makeCurrent();
 
 `claimNotification` 在此只是宿主幂等处理的示意；它必须与业务更新、重试、锁和事务设计配合，SDK 不提供 exactly-once 保证。Webhook 是否应该作为父子 Span 或另建 Trace 并建立 Link，需要依据实际因果和生命周期决定；此示例采用父子关联。长期运行后以已结束 Span 为远端父级在技术上可行，但必须符合业务的 Trace 约定。
 
+## 接入前检查
+
+- 捕获时确保代表任务的 Span 已调用 `makeCurrent()`；保存的是 `traceparent` 和可选 `tracestate`，而不是 `ObservationSpan` 对象。
+- 回调先认证并找到正确任务，再读取该任务保存的 headers。没有有效载体时示例使用 `Context.root()`，避免复用线程池中其他请求的上下文。
+- 如果只需同一进程内的异步传播，先考虑 [API 参考中的线程传播](API参考.md#异步上下文传播)；任务跨进程或重启后恢复才需要宿主持久化。
+- 测试时对比创建任务和回调 Span 的 Trace ID、父 Span ID，并单独验证载体缺失、无效、跨任务误用和重复回调。
+
 ## 验证范围
 
 `TaskTraceContextTest.restoresParentAcrossIndependentJvmProcesses` 使用两个独立 JVM 和临时文件，检查保存进程退出后恢复相同 Trace ID / 父 Span ID，以及错误任务 ID、无效载体的隔离。它使用内存导出器和合成任务，不验证真实数据库、Webhook 认证、任务重放、过期或幂等。接入真实宿主时应覆盖同一 Trace 下多个任务、并发重复回调、错误身份、过期任务和进程重启，并在 Collector 检查父子关系。
