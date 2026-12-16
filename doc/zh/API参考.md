@@ -6,7 +6,7 @@
 
 ## 包与入口
 
-所有公开 API 位于 `net.openan.observability` 包中。应用启动时创建一个 `ObservabilitySdk`，在应用退出时关闭它。
+核心公开 API 位于 `net.openan.observability` 包中，可选适配器使用各自的包。应用启动时创建一个 `ObservabilitySdk`，在应用退出时关闭它。下面使用代码显式配置作为示例；环境变量、默认值和应用读取配置文件的方式见[配置指南](配置指南.md)。
 
 ```java
 import net.openan.observability.ObservabilitySdk;
