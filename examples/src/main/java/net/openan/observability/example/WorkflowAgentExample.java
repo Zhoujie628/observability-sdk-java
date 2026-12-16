@@ -43,10 +43,11 @@ public final class WorkflowAgentExample {
             try (var workflowSpan = observe.trace("workflow", SignalKind.INTERNAL, workflow);
                  var workflowScope = workflowSpan.makeCurrent()) {
                 runStep(observe, runId);
-                observe.metric("workflow.duration", 180, Map.of(
+                observe.metric("workflow.duration", 0.18, Map.of(
                     "workflow.type", "fault-diagnosis", "workflow.status", "completed"));
                 observe.metric("workflow.count", 1, Map.of(
                     "workflow.type", "fault-diagnosis", "workflow.status", "completed"));
+                workflowSpan.attributes(Map.of("workflow.status", "completed"));
                 observe.log("workflow", LogSeverity.INFO, "workflow completed " + runId, Map.of(
                     "workflow.id", "wf-" + runId,
                     "workflow.type", "fault-diagnosis",
@@ -62,14 +63,18 @@ public final class WorkflowAgentExample {
         Map<String, Object> step = Map.of(
             "workflow.step.name", "retrieve-alarms",
             "workflow.step.id", "step-1",
-            "workflow.step.status", "completed",
+            "workflow.step.status", "running",
             "workflow.step.owner_agent", "diagnosis-agent");
         try (var stepSpan = observe.trace("step.retrieve-alarms", SignalKind.INTERNAL, step);
              var stepScope = stepSpan.makeCurrent()) {
-            observe.metric("step.duration", 75, Map.of(
-                "workflow.step.status", "success", "gen_ai.agent.name", "diagnosis-agent"));
-            observe.log("step", LogSeverity.INFO, "step completed " + runId, step, stepSpan);
             runAgent(observe, runId);
+            observe.metric("step.duration", 0.075, Map.of(
+                "workflow.step.status", "success", "gen_ai.agent.name", "diagnosis-agent"));
+            stepSpan.attributes(Map.of("workflow.step.status", "success"));
+            observe.log("step", LogSeverity.INFO, "step completed " + runId, Map.of(
+                "workflow.step.name", "retrieve-alarms",
+                "workflow.step.id", "step-1",
+                "workflow.step.status", "success"), stepSpan);
             stepSpan.ok();
         }
     }
@@ -78,9 +83,9 @@ public final class WorkflowAgentExample {
         Map<String, String> substep = Map.of(
             "gen_ai.agent.name", "diagnosis-agent",
             "substep.name", "retrieve-alarms",
-            "substep.status", "completed");
+            "substep.status", "running");
         try (var agentSpan = observe.trace("substep.retrieve-alarms", SignalKind.INTERNAL, substep)) {
-            observe.metric("substep.duration", 50, Map.of(
+            observe.metric("substep.duration", 0.05, Map.of(
                 "substep.status", "success", "gen_ai.agent.name", "diagnosis-agent"));
             observe.metric("gen_ai.client.inference.usage.input_tokens", 120, Map.of(
                 "gen_ai.operation.name", "chat",
@@ -88,15 +93,16 @@ public final class WorkflowAgentExample {
                 "gen_ai.token.modality", "text",
                 "gen_ai.agent.name", "diagnosis-agent",
                 "gen_ai.request.model", "model-1"));
-            observe.log("agent.lcm", LogSeverity.INFO, "agent completed " + runId, Map.of(
+            observe.log("agent.lcm", LogSeverity.INFO, "agent online " + runId, Map.of(
                 "gen_ai.agent.name", "diagnosis-agent",
                 "agent.role", "fault-diagnosis",
                 "agent.skills", List.of("alarm-search"),
-                "agent.state", "completed"), agentSpan);
+                "agent.state", "online"), agentSpan);
+            agentSpan.attributes(Map.of("substep.status", "success"));
             observe.log("substep", LogSeverity.INFO, "agent substep completed " + runId, Map.of(
                 "gen_ai.agent.name", "diagnosis-agent",
                 "substep.name", "retrieve-alarms",
-                "substep.status", "completed",
+                "substep.status", "success",
                 "workflow.step.name", "retrieve-alarms",
                 "workflow.step.id", "step-1"), agentSpan);
             agentSpan.ok();

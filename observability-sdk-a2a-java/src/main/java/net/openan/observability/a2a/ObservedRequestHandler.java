@@ -63,6 +63,10 @@ public final class ObservedRequestHandler implements InvocationHandler {
     /** The active A2A server span, for enriching an already instrumented request without creating another span. */
     public static ObservationSpan currentServerSpan() { return Context.current().get(SERVER_SPAN); }
 
+    static io.opentelemetry.context.Scope bindServerSpan(ObservationSpan span) {
+        return Context.current().with(SERVER_SPAN, span).makeCurrent();
+    }
+
     private ObservedRequestHandler(RequestHandler delegate, Observability observe,
             Function<ServerCallContext, Map<String, String>> headers, BiFunction<String, Object, Map<String, ?>> extraAttributes,
             ObservedClientTransport.ResponseObserver responseObserver) {

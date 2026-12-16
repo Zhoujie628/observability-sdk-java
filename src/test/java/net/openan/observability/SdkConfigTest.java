@@ -31,6 +31,16 @@ class SdkConfigTest {
     @TempDir Path tempDir;
 
     @Test
+    void histogramAggregationDefaultsToClassicAndValidatesEnvironment() {
+        String key = "OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION";
+        assertEquals("explicit_bucket_histogram", SdkConfig.builder().build(Map.of()).histogramAggregation);
+        var exponential = SdkConfig.builder().build(Map.of(key, "BASE2_EXPONENTIAL_BUCKET_HISTOGRAM"));
+        assertEquals("base2_exponential_bucket_histogram", exponential.histogramAggregation);
+        assertEquals("environment", exponential.diagnosticSummary().get("histogramAggregationSource"));
+        assertThrows(IllegalArgumentException.class, () -> SdkConfig.builder().build(Map.of(key, "unknown")));
+    }
+
+    @Test
     void explicitValuesOverrideEnvironment() {
         var config = SdkConfig.builder()
             .endpoint("http://localhost:4317")
@@ -49,6 +59,25 @@ class SdkConfigTest {
         assertEquals(Duration.ofSeconds(2), config.metricInterval);
         assertEquals(Duration.ofMillis(321), config.exportTimeout);
         assertEquals(Map.of("authorization", "Bearer explicit"), config.headers);
+    }
+
+    @Test
+    void diagnosticSummaryShowsOriginsWithoutSecrets() {
+        var config = SdkConfig.builder().endpoint("https://collector.example:4318/private-secret")
+            .serviceName("app").headers(Map.of("authorization", "sensitive-token"))
+            .build(Map.of("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf",
+                "OTEL_SERVICE_NAME", "ignored", "OTEL_METRIC_EXPORT_INTERVAL", "1000"));
+        var summary = config.diagnosticSummary();
+        assertEquals("https://collector.example:4318", summary.get("endpointOrigin"));
+        assertEquals("builder", summary.get("endpointSource"));
+        assertEquals("environment", summary.get("protocolSource"));
+        assertEquals("builder", summary.get("serviceNameSource"));
+        assertEquals("environment", summary.get("metricIntervalSource"));
+        assertEquals("default", summary.get("exportTimeoutSource"));
+        assertEquals("builder", summary.get("headersSource"));
+        assertFalse(summary.toString().contains("private-secret"));
+        assertFalse(summary.toString().contains("sensitive-token"));
+        assertThrows(UnsupportedOperationException.class, () -> summary.put("protocol", "other"));
     }
 
     @Test

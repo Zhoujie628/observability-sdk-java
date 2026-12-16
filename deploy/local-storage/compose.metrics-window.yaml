@@ -1,0 +1,9 @@
+services:
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.139.0
+    volumes:
+      - ./collector-metrics-window.yaml:/etc/otelcol/collector.yaml:ro
+  prometheus:
+    volumes:
+      - ./prometheus-metrics-window.yaml:/etc/prometheus/prometheus.yaml:ro
+      - ./prometheus-metrics-window-alerts.yaml:/etc/prometheus/prometheus-metrics-window-alerts.yaml:ro

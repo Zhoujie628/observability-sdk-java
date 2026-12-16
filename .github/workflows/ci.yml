@@ -42,6 +42,9 @@ jobs:
       - name: Verify A2A-T LLM integration
         run: mvn -B -ntp -f observability-sdk-a2at-llm/pom.xml clean verify
 
+      - name: Verify Log4j2 integration
+        run: mvn -B -ntp -f observability-sdk-log4j2/pom.xml clean verify
+
       - name: Start OTLP HTTP Collector
         run: |
           docker run --detach --rm --name otelcol \
@@ -76,6 +79,9 @@ jobs:
           name: verification-artifacts
           path: |
             target/surefire-reports/
+            observability-sdk-a2a-java/target/surefire-reports/
+            observability-sdk-a2at-llm/target/surefire-reports/
+            observability-sdk-log4j2/target/surefire-reports/
             collector.log
           if-no-files-found: warn
           retention-days: 7

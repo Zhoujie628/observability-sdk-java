@@ -49,12 +49,14 @@ public final class OpenanObservabilityLog4j2Appender extends AbstractAppender {
     private final Observability observe;
     private final String markerName;
     private final String eventName;
+    private final boolean general;
 
-    private OpenanObservabilityLog4j2Appender(String name, Observability observe, String markerName, String eventName) {
+    private OpenanObservabilityLog4j2Appender(String name, Observability observe, String markerName, String eventName, boolean general) {
         super(name, (Filter) null, PatternLayout.createDefaultLayout(), true, Property.EMPTY_ARRAY);
         this.observe = observe;
         this.markerName = markerName;
         this.eventName = eventName;
+        this.general = general;
     }
 
     /** Creates an appender for programmatic registration with the Log4j2 configuration. */
@@ -63,7 +65,16 @@ public final class OpenanObservabilityLog4j2Appender extends AbstractAppender {
             || eventName == null || eventName.isBlank()) {
             throw new IllegalArgumentException("name, observe, markerName, and eventName are required");
         }
-        return new OpenanObservabilityLog4j2Appender(name, observe, markerName, eventName);
+        return new OpenanObservabilityLog4j2Appender(name, observe, markerName, eventName, false);
+    }
+
+    /** Creates a bridge for general logs, whose MDC fields do not use the structured signal allowlist. */
+    public static Appender createGeneral(String name, Observability observe, String markerName, String eventName) {
+        if (name == null || name.isBlank() || observe == null || markerName == null || markerName.isBlank()
+            || eventName == null || eventName.isBlank()) {
+            throw new IllegalArgumentException("name, observe, markerName, and eventName are required");
+        }
+        return new OpenanObservabilityLog4j2Appender(name, observe, markerName, eventName, true);
     }
 
     @Override
@@ -72,8 +83,14 @@ public final class OpenanObservabilityLog4j2Appender extends AbstractAppender {
         if (marker == null || !marker.isInstanceOf(markerName)) return;
         Map<String, Object> attributes = new LinkedHashMap<>();
         event.getContextData().forEach((key, value) -> attributes.put(key, value));
-        observe.log(eventName, severity(event.getLevel()), event.getMessage().getFormattedMessage(), attributes,
-            context(attributes));
+        Context selected = context(attributes);
+        if (general) {
+            if (Span.current().getSpanContext().isValid()) selected = Context.current();
+            observe.logRecord(eventName, severity(event.getLevel()), event.getMessage().getFormattedMessage(),
+                attributes, java.time.Instant.ofEpochMilli(event.getTimeMillis()), event.getThrown(), selected);
+        } else {
+            observe.log(eventName, severity(event.getLevel()), event.getMessage().getFormattedMessage(), attributes, selected);
+        }
     }
 
     private static Context context(Map<String, Object> attributes) {

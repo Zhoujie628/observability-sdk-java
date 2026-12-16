@@ -30,7 +30,7 @@ public final class TaskTExample {
             Map<String, String> attrs = Map.of("extension.name", "task-t", "task.type", "SPN专线投诉诊断", "task.object", "demo-line");
             try (ObservationSpan span = observe.trace("SendMessage", SignalKind.CLIENT, attrs)) {
                 observe.log("message", LogSeverity.INFO, "Task-T 诊断结果已返回", attrs, span);
-                observe.metric("task.duration", 42000, Map.of("task.type", "SPN专线投诉诊断"));
+                observe.metric("task.duration", 42, Map.of("task.type", "SPN专线投诉诊断"));
                 observe.metric("task.count", 1, Map.of("task.type", "SPN专线投诉诊断"));
                 observe.trace("invalid-span", SignalKind.CLIENT, attrs).end();
                 observe.log("invalid-log", LogSeverity.INFO, "rejected", attrs);

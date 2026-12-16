@@ -1,0 +1,36 @@
+rule_files:
+  - prometheus-metrics-window-alerts.yaml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'otelcol_exporter_send_failed_metric_points_total{exporter="otlphttp/prometheus"}'
+        values: '_ 1 1 1 1 1 1'
+      - series: 'up{job="collector-internal",instance="collector:8888"}'
+        values: '1 1 1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: CollectorMetricsExportFailure
+        exp_alerts:
+          - exp_labels:
+              exporter: otlphttp/prometheus
+              severity: warning
+            exp_annotations:
+              summary: Collector metric export failures were detected
+      - eval_time: 6m
+        alertname: CollectorMetricsExportFailure
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'up{job="collector-internal",instance="collector:8888"}'
+        values: '0 0 0'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: CollectorInternalMetricsUnavailable
+        exp_alerts:
+          - exp_labels:
+              instance: collector:8888
+              job: collector-internal
+              severity: warning
+            exp_annotations:
+              summary: Collector internal metrics are unavailable

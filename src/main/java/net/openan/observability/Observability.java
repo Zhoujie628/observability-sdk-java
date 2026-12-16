@@ -49,23 +49,74 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class Observability {
     private static final java.util.logging.Logger DIAGNOSTICS = java.util.logging.Logger.getLogger(Observability.class.getName());
     private final Tracer tracer;
+    private final OpenTelemetry openTelemetry;
     private final Logger logger;
     private final Map<String, DoubleHistogram> histograms = new HashMap<>();
     private final Map<String, LongCounter> counters = new HashMap<>();
     private final AtomicBoolean enabled;
+    private final boolean captureA2aPayloads;
+    private final boolean redactSensitiveData;
     Observability(OpenTelemetry otel) {
-        this(otel, new AtomicBoolean(true));
+        this(otel, new AtomicBoolean(true), true, false);
     }
-    Observability(OpenTelemetry otel, AtomicBoolean enabled) {
+    Observability(OpenTelemetry otel, AtomicBoolean enabled, boolean captureA2aPayloads, boolean redactSensitiveData) {
         this.enabled = enabled;
+        this.captureA2aPayloads = captureA2aPayloads;
+        this.redactSensitiveData = redactSensitiveData;
+        this.openTelemetry = otel;
         tracer = otel.getTracer("a2at.observability");
         logger = otel.getLogsBridge().get("a2at.observability");
         Meter meter = otel.getMeter("a2at.observability");
         Definitions.METRICS.forEach((name, metric) -> registerMetric(meter, metric.name(), metric));
     }
+    /** Returns the provider used by this facade for third-party instrumentation.
+     * Third-party instrumentation controls its own enablement and lifecycle.
+     */
+    public OpenTelemetry openTelemetry() { return openTelemetry; }
+    /** Returns whether the facade is currently enabled. */
+    public boolean isEnabled() { return enabled.get(); }
     private void registerMetric(Meter meter, String name, Definitions.Metric metric) {
         if (metric.histogram()) histograms.put(name, meter.histogramBuilder(name).setUnit(metric.unit()).build());
         else counters.put(name, meter.counterBuilder(name).setUnit(metric.unit()).build());
+    }
+    /**
+     * Adds configured A2A and A2A-T attributes to an existing recording span.
+     * The caller supplies the span belonging to the operation and owns its lifecycle.
+     * This method neither creates nor ends a span.
+     *
+     * @return true when conversion and the write succeeded; unconfigured attributes may be discarded
+     */
+    public boolean enrichA2ASpan(Span span, String name, Map<String, ?> attributes) {
+        if (!enabled.get() || span == null || !span.isRecording() || name == null
+                || !Definitions.A2A_SPAN_NAMES.contains(name)) return false;
+        try {
+            Definitions.Signal extension = AttributesConverter.selectOptionalSignal(attributes, Definitions.SPANS);
+            Definitions.Signal definition = Definitions.span(name, extension);
+            span.setAllAttributes(AttributesConverter.removeA2aPayloads(
+                    AttributesConverter.convertSignal(attributes, 'S', definition, false, redactSensitiveData), captureA2aPayloads));
+            return true;
+        } catch (RuntimeException error) {
+            DIAGNOSTICS.warning("A2A span attributes rejected");
+            return false;
+        }
+    }
+    /**
+     * Borrows a recording A2A span for APIs that require an ObservationSpan.
+     * Closing the returned handle never ends the underlying span. The owner controls
+     * its lifetime, so attributes written after the owner ends it cannot be exported.
+     * Returns null if the span or signal is unavailable.
+     */
+    public ObservationSpan borrowA2ASpan(Span span, String name, Map<String, ?> attributes) {
+        if (!enabled.get() || span == null || !span.isRecording() || name == null
+                || !Definitions.A2A_SPAN_NAMES.contains(name)) return null;
+        try {
+            Definitions.Signal extension = AttributesConverter.selectOptionalSignal(attributes, Definitions.SPANS);
+            Definitions.Signal definition = Definitions.span(name, extension);
+            return new ObservationSpan(span, Context.current(), definition, captureA2aPayloads, redactSensitiveData, false);
+        } catch (RuntimeException error) {
+            DIAGNOSTICS.warning("A2A span handle rejected");
+            return null;
+        }
     }
     /**
      * Starts a trace span with the current context as its parent.
@@ -97,13 +148,14 @@ public final class Observability {
                 definition = Definitions.namedTrace(name);
                 if (definition == null) throw new ValidationFailure(ValidationFailure.Reason.UNKNOWN_SIGNAL);
             }
-            Attributes attrs = AttributesConverter.convertSignal(attributes, 'S', definition, true);
+            Attributes attrs = AttributesConverter.removeA2aPayloads(
+                AttributesConverter.convertSignal(attributes, 'S', definition, true, redactSensitiveData), captureA2aPayloads);
             SpanBuilder builder = tracer.spanBuilder(name).setSpanKind(SpanKind.valueOf(kind.name())).setAllAttributes(attrs);
             builder.setParent(context);
             Span span = builder.startSpan();
-            return new ObservationSpan(span, context, definition);
+            return new ObservationSpan(span, context, definition, captureA2aPayloads, redactSensitiveData);
         } catch (RuntimeException e) {
-            DIAGNOSTICS.warning("Observation trace rejected reason=" + ValidationFailure.reason(e));
+            reject("trace", e);
             return ObservationSpan.noop();
         }
     }
@@ -128,22 +180,22 @@ public final class Observability {
                 || value instanceof java.math.BigDecimal decimal && decimal.signum() < 0
                 || value instanceof java.math.BigInteger integer && integer.signum() < 0) throw new ValidationFailure(ValidationFailure.Reason.INVALID_ARGUMENT);
             if (definition.integer() && !(value instanceof Byte || value instanceof Short || value instanceof Integer || value instanceof Long)) throw new ValidationFailure(ValidationFailure.Reason.INVALID_ARGUMENT);
-            Attributes attrs = AttributesConverter.convert(attributes, 'M', definition.dimensions());
+            Attributes attrs = AttributesConverter.convert(attributes, 'M', definition.dimensions(), redactSensitiveData);
             if (a2a) {
-                if (attrs.get(AttributeKey.stringKey(Definitions.A2A_PREFIX + "operation.name")) == null) throw new ValidationFailure(ValidationFailure.Reason.MISSING_REQUIRED_ATTRIBUTE);
+                if (attrs.get(AttributeKey.stringKey(Definitions.A2A_PREFIX + "operation.name")) == null) throw new ValidationFailure(ValidationFailure.Reason.MISSING_REQUIRED_ATTRIBUTE, "operation.name");
                 attrs = attrs.toBuilder().put("gen_ai.system", "a2a").build();
             } else {
                 for (String required : definition.requiredDimensions()) {
                     Object requiredValue = attrs.asMap().entrySet().stream()
                         .filter(entry -> entry.getKey().getKey().equals(Definitions.attributeName(required)))
                         .map(Map.Entry::getValue).findFirst().orElse(null);
-                    if (requiredValue == null || requiredValue instanceof String text && text.isBlank()) throw new ValidationFailure(ValidationFailure.Reason.MISSING_REQUIRED_ATTRIBUTE);
+                    if (requiredValue == null || requiredValue instanceof String text && text.isBlank()) throw new ValidationFailure(ValidationFailure.Reason.MISSING_REQUIRED_ATTRIBUTE, required);
                 }
             }
             String instrumentName = definition.name();
             if (definition.histogram()) histograms.get(instrumentName).record(number, attrs, context);
             else counters.get(instrumentName).add(value.longValue(), attrs, context);
-        } catch (RuntimeException e) { DIAGNOSTICS.warning("Observation metric rejected reason=" + ValidationFailure.reason(e)); }
+        } catch (RuntimeException e) { reject("metric", e); }
     }
     /** Emits a log record using the current context. */
     public void log(String name, LogSeverity severity, String body, Map<String, ?> attributes) {
@@ -170,21 +222,21 @@ public final class Observability {
         if (!enabled.get()) return;
         try {
             if (severity == null || body == null) throw new ValidationFailure(ValidationFailure.Reason.INVALID_ARGUMENT);
-            Attributes logAttributes = AttributesConverter.convertGeneralLog(attributes);
+            Attributes logAttributes = AttributesConverter.convertGeneralLog(attributes, redactSensitiveData);
             if (exception != null) {
                 logAttributes = logAttributes.toBuilder().put("exception.type", exception.getClass().getName())
-                    .put("exception.message", AttributesConverter.clean(exception.toString())).build();
+                    .put("exception.message", AttributesConverter.clean(exception.toString(), redactSensitiveData)).build();
             }
             var record = logger.logRecordBuilder().setSeverity(Severity.valueOf(severity.name()))
-                .setBody(AttributesConverter.clean(body)).setAllAttributes(logAttributes)
+                .setBody(AttributesConverter.clean(body, redactSensitiveData)).setAllAttributes(logAttributes)
                 .setContext(context == null ? Context.current() : context);
             if (eventName != null && !eventName.isBlank()) {
-                String cleanedEventName = AttributesConverter.clean(eventName);
+                String cleanedEventName = AttributesConverter.clean(eventName, redactSensitiveData);
                 record.setEventName(cleanedEventName);
             }
-            if (timestamp != null) record.setTimestamp(timestamp);
+            record.setTimestamp(timestamp == null ? Instant.now() : timestamp);
             record.emit();
-        } catch (RuntimeException e) { DIAGNOSTICS.warning("Observation general log rejected reason=" + ValidationFailure.reason(e)); }
+        } catch (RuntimeException e) { reject("general_log", e); }
     }
     private void emitLog(String name, LogSeverity severity, String body, Map<String, ?> attributes, Context context) {
         try {
@@ -192,10 +244,17 @@ public final class Observability {
             Definitions.Signal definition = Definitions.MESSAGE_LOG.equals(name)
                 ? AttributesConverter.selectSignal(attributes, Definitions.LOGS) : Definitions.namedLog(name);
             if (definition == null) throw new ValidationFailure(ValidationFailure.Reason.UNKNOWN_SIGNAL);
-            Attributes attrs = AttributesConverter.convertSignal(attributes, 'L', definition, true);
-            logger.logRecordBuilder().setEventName(name).setSeverity(Severity.valueOf(severity.name()))
-                .setBody(Definitions.MESSAGE_LOG.equals(name) ? AttributesConverter.cleanPayload(body) : AttributesConverter.clean(body))
+            Attributes attrs = AttributesConverter.removeA2aPayloads(
+                AttributesConverter.convertSignal(attributes, 'L', definition, true, redactSensitiveData), captureA2aPayloads);
+            logger.logRecordBuilder().setTimestamp(Instant.now()).setEventName(name).setSeverity(Severity.valueOf(severity.name()))
+                .setBody(Definitions.MESSAGE_LOG.equals(name) ? (captureA2aPayloads ? AttributesConverter.cleanPayload(body, redactSensitiveData) : "[REDACTED]") : AttributesConverter.clean(body, redactSensitiveData))
                 .setAllAttributes(attrs).setContext(context).emit();
-        } catch (RuntimeException e) { DIAGNOSTICS.warning("Observation log rejected reason=" + ValidationFailure.reason(e)); }
+        } catch (RuntimeException e) { reject("log", e); }
     }
+    private void reject(String signal, RuntimeException error) {
+        String reason = ValidationFailure.reason(error);
+        DIAGNOSTICS.warning("Observation " + signal + " rejected reason=" + reason);
+        ValidationFailure.debug(DIAGNOSTICS, error);
+    }
+
 }

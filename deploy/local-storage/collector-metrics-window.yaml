@@ -1,0 +1,60 @@
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  transform/metric-start:
+    error_mode: propagate
+    metric_statements:
+      - context: datapoint
+        statements:
+          - 'delete_key(datapoint.attributes, "otel_start_ns")'
+          - 'delete_key(datapoint.attributes, "otel_metric_kind")'
+          - 'delete_key(datapoint.attributes, "otel_metric_unit")'
+          - 'set(datapoint.attributes["otel_start_ns"], String(datapoint.start_time_unix_nano)) where metric.aggregation_temporality == AGGREGATION_TEMPORALITY_CUMULATIVE and ((metric.type == METRIC_DATA_TYPE_SUM and metric.is_monotonic == true) or metric.type == METRIC_DATA_TYPE_HISTOGRAM or metric.type == METRIC_DATA_TYPE_EXPONENTIAL_HISTOGRAM) and datapoint.start_time_unix_nano > 0'
+          - 'set(datapoint.attributes["otel_metric_kind"], "counter") where metric.aggregation_temporality == AGGREGATION_TEMPORALITY_CUMULATIVE and metric.type == METRIC_DATA_TYPE_SUM and metric.is_monotonic == true'
+          - 'set(datapoint.attributes["otel_metric_kind"], "histogram") where metric.aggregation_temporality == AGGREGATION_TEMPORALITY_CUMULATIVE and (metric.type == METRIC_DATA_TYPE_HISTOGRAM or metric.type == METRIC_DATA_TYPE_EXPONENTIAL_HISTOGRAM)'
+          - 'set(datapoint.attributes["otel_metric_kind"], "gauge") where metric.type == METRIC_DATA_TYPE_GAUGE'
+          - 'set(datapoint.attributes["otel_metric_unit"], String(metric.unit)) where datapoint.attributes["otel_metric_kind"] != nil and metric.unit != ""'
+          - 'set(datapoint.attributes["otel_metric_unit"], "__empty__") where datapoint.attributes["otel_metric_kind"] != nil and metric.unit == ""'
+  batch:
+    timeout: 1s
+
+exporters:
+  otlphttp/prometheus:
+    endpoint: http://prometheus:9090/api/v1/otlp
+  otlp/data-prepper:
+    endpoint: data-prepper:21892
+    tls:
+      insecure: true
+  otlp/jaeger:
+    endpoint: jaeger:4317
+    tls:
+      insecure: true
+
+service:
+  telemetry:
+    metrics:
+      readers:
+        - pull:
+            exporter:
+              prometheus:
+                host: 0.0.0.0
+                port: 8888
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      processors: [transform/metric-start, batch]
+      exporters: [otlphttp/prometheus]
+    logs:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlp/data-prepper]
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlp/jaeger]

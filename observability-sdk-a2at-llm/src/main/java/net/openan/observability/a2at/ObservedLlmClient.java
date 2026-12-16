@@ -27,11 +27,9 @@ import net.openan.a2at.sdk.llm.LLMClient;
 import net.openan.a2at.sdk.llm.LLMResponse;
 import net.openan.observability.Observability;
 
-/** Records token usage returned by an A2A-T LLM client without changing its response. */
+/** Exposes A2A-T LLM usage to a listener without recording Agent token metrics. */
 public final class ObservedLlmClient implements LLMClient {
     private final LLMClient delegate;
-    private final Observability observe;
-    private final Map<String, Object> dimensions;
     private final BiConsumer<Long, Long> usageListener;
 
     /**
@@ -42,7 +40,7 @@ public final class ObservedLlmClient implements LLMClient {
     public ObservedLlmClient(LLMClient delegate, Observability observe, String provider, String operation,
             String modality, String agent, String requestedModel, BiConsumer<Long, Long> usageListener) {
         this.delegate = Objects.requireNonNull(delegate, "delegate");
-        this.observe = Objects.requireNonNull(observe, "observe");
+        Objects.requireNonNull(observe, "observe");
         if (delegate instanceof ObservedLlmClient) {
             throw new IllegalArgumentException("LLM client is already instrumented");
         }
@@ -52,7 +50,7 @@ public final class ObservedLlmClient implements LLMClient {
         values.put("gen_ai.token.modality", required(modality, "modality"));
         optional(values, "gen_ai.agent.name", agent);
         optional(values, "gen_ai.request.model", requestedModel);
-        this.dimensions = Map.copyOf(values);
+
         this.usageListener = usageListener;
     }
 
@@ -68,17 +66,6 @@ public final class ObservedLlmClient implements LLMClient {
         if (response == null || response.usage() == null) return response;
         Integer input = response.usage().get("prompt_tokens");
         Integer output = response.usage().get("completion_tokens");
-        Object usagePresent = response.metadata() == null ? null : response.metadata().get("usagePresent");
-        if (Boolean.FALSE.equals(usagePresent)) return response;
-        // A2A-T's OpenAI adapter currently supplies zeroes when provider usage is absent.
-        // Do not turn that indistinguishable case into apparently measured usage.
-        if (!Boolean.TRUE.equals(usagePresent) && (input == null || input <= 0) && (output == null || output <= 0)) return response;
-        if (input != null && input >= 0) {
-            observe.metric("gen_ai.client.inference.usage.input_tokens", input, dimensions);
-        }
-        if (output != null && output >= 0) {
-            observe.metric("gen_ai.client.inference.usage.output_tokens", output, dimensions);
-        }
         if (usageListener != null && input != null && input >= 0 && output != null && output >= 0) {
             try {
                 usageListener.accept(input.longValue(), output.longValue());

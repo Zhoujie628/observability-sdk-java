@@ -32,7 +32,6 @@ $scriptDirectory = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repositoryDirectory = (Resolve-Path (Join-Path $scriptDirectory '..\..')).Path
 $reportPath = Join-Path $scriptDirectory ("verification-report-{0}.json" -f $RunId)
 $serviceName = "sdk-consumer-$RunId"
-$deadline = (Get-Date).AddSeconds($TimeoutSeconds)
 $startedAt = (Get-Date).ToUniversalTime().ToString('o')
 $oldProtocol = $env:OTEL_EXPORTER_OTLP_PROTOCOL
 $oldEndpoint = $env:OTEL_EXPORTER_OTLP_ENDPOINT
@@ -140,6 +139,7 @@ try {
         Pop-Location
     }
 
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     Wait-HttpEndpoint 'http://127.0.0.1:19090/-/ready'
     Wait-HttpEndpoint 'http://127.0.0.1:19200'
     Wait-HttpEndpoint 'http://127.0.0.1:16686'
@@ -164,6 +164,7 @@ try {
         Pop-Location
     }
 
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     $metricQuery = [uri]::EscapeDataString(('gen_ai_agent_a2at_task_count_total{service_name="{0}"}' -f $serviceName))
     Wait-Until 'metric in Prometheus' {
         $response = Invoke-RestMethod "http://127.0.0.1:19090/api/v1/query?query=$metricQuery"

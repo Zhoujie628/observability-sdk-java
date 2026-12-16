@@ -1,82 +1,49 @@
 # SDK Consumer Smoke App
 
-This is a separate Maven application that imports the locally installed `net.openan:observability-sdk` artifact.
+This standalone Maven application consumes the locally installed core artifact, net.openan:observability-sdk. It is useful for checking dependency packaging and delivery of Trace, Metric, and Log data to an OTLP Collector.
 
-From the SDK repository root, install the artifact:
+The consumer programs generate deterministic, synthetic telemetry. They call the SDK directly and do not start A2A agents, make A2A network requests, or call a real LLM. Use them to inspect schemas, sample values, parent-child relationships, and storage queries; their fixed timings and outcomes are not production measurements. The A2A adapter APIs are documented in the [SDK API Reference](../doc/en/api-reference.md).
+
+## Programs
+
+| Main class | service.name | Signals and scenario |
+|---|---|---|
+| ConsumerSmoke | sdk-consumer-<runId> | One Task-T SendMessage CLIENT span, linked message log, and task.duration / task.count metrics. |
+| ConsumerAllSignals | sdk-consumer-all-<runId> | Three workflow-rooted scenarios that emit the configured signal families: A2A/A2A-T, workflow/step, agent/substep, logs, and metrics. Calls and stream events are represented by SDK spans; no remote service is contacted. |
+| ConsumerComplaintHandling | ig1504d-complaint-<runId> | The seven-step IG1504D complaint storyline. Intake, recognition, and localization contain substep spans without A2A calls. Root-cause location emits paired CLIENT/SERVER spans to West-GD and East-GD; restoration emits a pair to West-GD. The remaining steps have no A2A call. |
+
+The complaint example uses fixed sample durations and a successful outcome. It is a signal-shape example, not a workflow engine or a live complaint-processing agent.
+
+## Run
+
+Requirements: JDK 17+, Maven, and a reachable OTLP Collector. From the repository root, install the core SDK into the local Maven repository:
 
 ```powershell
 mvn -B -ntp install
 ```
 
-Then, from this directory, compile and run the app. Collector connection settings are read from the standard OTLP environment variables:
+Then run a consumer from this directory. These examples use the local storage stack's HTTP/Protobuf receiver; change the endpoint to your Collector when needed.
 
 ```powershell
 $env:OTEL_EXPORTER_OTLP_PROTOCOL = 'http/protobuf'
 $env:OTEL_EXPORTER_OTLP_ENDPOINT = 'http://localhost:14318'
-$runId = 'consumer-20261117'
+$runId = 'consumer-local-001'
 mvn -B -ntp package exec:java '-Dexec.mainClass=net.openan.observability.consumer.ConsumerSmoke' "-Dexec.args=$runId" '-Dexec.cleanupDaemonThreads=false'
 ```
 
-The app creates one Task-T Span, a linked message Log, and the `task.duration` and `task.count` metrics, waits for `flush()`, then closes the SDK. It sets `service.name` to `sdk-consumer-<runId>` for Collector filtering.
-
-## Full signal consumer
-
-`ConsumerAllSignals` is separate from the fast smoke consumer. It emits every configured
-signal family through three workflow-rooted business scenarios. Each scenario has its own
-task, context, and message identifiers. Workflow, Step, Agent Substep, and synchronous A2A
-client/server spans use parent-child relationships. Logs are attached to their corresponding
-business span. Streaming and subscription event and end spans are children of their call span
-when a valid context is available.
-
-```text
-Workflow: a2a-execution (completed)
-└─ Step: dispatch → Agent Substep: analyze
-   ├─ GetExtendedAgentCard
-   ├─ Authorization-T → Task-T SendMessage CLIENT → SERVER
-   ├─ SendStreamingMessage CLIENT → SERVER → stream negotiation
-   │  ├─ SendStreamingMessage-event  (child span)
-   │  └─ SendStreamingMessage-end    (child span)
-   ├─ Negotiation-T message and stream exchange
-   └─ Notification-T message and stream exchange
-
-Workflow: task-management (cancelled)
-└─ Step: manage-task → Agent Substep: analyze
-   └─ ListTasks / GetTask / SubscribeToTask / CancelTask
-
-Workflow: push-notification-configuration (completed)
-└─ Step: manage-push → Agent Substep: analyze
-   └─ Create / Get / List / Delete push configuration → SendPushNotification
-```
-
-The flow covers:
-
-- A2A client/server operations, streaming event/end, stream negotiation, and push-related traces across independent workflows;
-- A2A operation and streaming metrics;
-- Task-T, Negotiation-T, Notification-T, and Authorization-T message/stream traces, logs, and metrics;
-- Workflow and step traces, logs, and metrics;
-- Agent and substep traces, logs, and metrics.
-
-Run it after installing the SDK artifact and configuring the Collector endpoint:
+Choose another main class to run the other scenarios:
 
 ```powershell
-$env:OTEL_EXPORTER_OTLP_PROTOCOL = 'http/protobuf'
-$env:OTEL_EXPORTER_OTLP_ENDPOINT = 'http://localhost:14318'
-$runId = 'consumer-all-20261124'
 mvn -B -ntp package exec:java '-Dexec.mainClass=net.openan.observability.consumer.ConsumerAllSignals' "-Dexec.args=$runId" '-Dexec.cleanupDaemonThreads=false'
-```
-
-The full consumer sets `service.name` to `sdk-consumer-all-<runId>`. Use this service name
-when querying Prometheus, OpenSearch, and Jaeger.
-
-## Complaint-handling workflow example
-
-`ConsumerComplaintHandling` models the PR #29 IG1504D enterprise private-line SLA complaint workflow.
-It creates one Workflow root with seven ordered steps: intake, recognition, localization, root-cause
-location, restoration, SLA verification, and closure. The workflow uses WAIMO Complaint Agent,
-Transport Complaint Agent, and the West-GD/East-GD NETSpirit agents; root-cause location emits
-parallel A2A message pairs to both regional agents.
-
-```powershell
-$runId = 'complaint-20261125'
 mvn -B -ntp package exec:java '-Dexec.mainClass=net.openan.observability.consumer.ConsumerComplaintHandling' "-Dexec.args=$runId" '-Dexec.cleanupDaemonThreads=false'
 ```
+
+Each program flushes telemetry before exit. A failed flush exits with an error. The program name determines service.name; the run ID is included in that name so you can filter runs. Use unique run IDs when comparing data.
+
+## Inspect the data
+
+With the local storage stack running, open Jaeger at http://127.0.0.1:16686 and search for the program's service.name. Query metrics in Prometheus at http://127.0.0.1:19090, and logs in OpenSearch index a2at-logs-v2 at http://127.0.0.1:19200.
+
+The [local storage guide](../deploy/local-storage/README.md) includes concrete queries, Exemplar behavior, data retention, and the end-to-end storage verification command. The [Chinese guide](README.zh-CN.md) describes the scenario boundaries in Chinese.
+
+The smoke application also checks that the consumed SDK JAR exposes its package version; source or shaded builds may legitimately report `unknown` and require a different packaging check.

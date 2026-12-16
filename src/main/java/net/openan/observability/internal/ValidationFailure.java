@@ -23,8 +23,26 @@ public final class ValidationFailure extends IllegalArgumentException {
     public enum Reason { UNKNOWN_SIGNAL, INVALID_KIND, INVALID_ATTRIBUTE, INVALID_TYPE, INVALID_VALUE,
         MISSING_REQUIRED_ATTRIBUTE, INVALID_EXTENSION, INVALID_ARGUMENT }
     private final Reason reason;
-    public ValidationFailure(Reason reason) { super(reason.name()); this.reason = reason; }
+    private final String knownAttribute;
+    public ValidationFailure(Reason reason) { this(reason, null); }
+    public ValidationFailure(Reason reason, String knownAttribute) {
+        super(reason.name());
+        this.reason = reason;
+        this.knownAttribute = knownAttribute;
+    }
     public static String reason(Throwable failure) {
         return failure instanceof ValidationFailure validation ? validation.reason.name() : "INTERNAL_ERROR";
     }
+    /** Logs only known schema attributes and caller location when explicitly enabled. */
+    public static void debug(java.util.logging.Logger logger, Throwable failure) {
+        if (!logger.isLoggable(java.util.logging.Level.FINE)) return;
+        String attribute = failure instanceof ValidationFailure validation ? validation.knownAttribute : null;
+        String caller = StackWalker.getInstance().walk(frames -> frames
+            .filter(frame -> !frame.getClassName().equals(ValidationFailure.class.getName()))
+            .filter(frame -> !frame.getClassName().equals("net.openan.observability.Observability"))
+            .filter(frame -> !frame.getClassName().equals("net.openan.observability.ObservationSpan"))
+            .findFirst().map(frame -> frame.getClassName() + ":" + frame.getLineNumber()).orElse("unknown"));
+        logger.fine("Observation rejected caller=" + caller + (attribute == null ? "" : " attribute=" + attribute));
+    }
+
 }

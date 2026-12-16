@@ -48,14 +48,71 @@ class ObservabilityTest {
         .setTracerProvider(SdkTracerProvider.builder().addSpanProcessor(SimpleSpanProcessor.create(spans)).build())
         .setMeterProvider(SdkMeterProvider.builder().registerMetricReader(metrics).build())
         .setLoggerProvider(SdkLoggerProvider.builder().addLogRecordProcessor(SimpleLogRecordProcessor.create(logs)).build()).build();
-    final Observability observe = new Observability(sdk);
+    final Observability observe = new Observability(sdk, new java.util.concurrent.atomic.AtomicBoolean(true), true, true);
     @AfterEach void close() { sdk.close(); }
+
+    @Test void debugDiagnosticsShowOnlyKnownAttributeAndCaller() {
+        var logger = java.util.logging.Logger.getLogger(Observability.class.getName());
+        var oldLevel = logger.getLevel();
+        var messages = new java.util.ArrayList<String>();
+        var handler = new java.util.logging.Handler() {
+            @Override public void publish(java.util.logging.LogRecord record) { messages.add(record.getMessage()); }
+            @Override public void flush() { }
+            @Override public void close() { }
+        };
+        handler.setLevel(java.util.logging.Level.FINE);
+        logger.addHandler(handler);
+        logger.setLevel(java.util.logging.Level.FINE);
+        try {
+            observe.metric("task.count", 1, Map.of("task.type", 12));
+            observe.metric("task.count", 1, Map.of("private-field", "private-value"));
+            String text = String.join(" ", messages);
+            assertTrue(text.contains("attribute=task.type"));
+            assertTrue(text.contains("caller=" + ObservabilityTest.class.getName()));
+            assertFalse(text.contains("private-field"));
+            assertFalse(text.contains("private-value"));
+        } finally {
+            logger.removeHandler(handler);
+            logger.setLevel(oldLevel);
+        }
+    }
+
+    @Test void rejectedSignalsDoNotCreateDiagnosticMetrics() {
+        observe.trace("unknown", SignalKind.INTERNAL, Map.of()).close();
+        observe.metric("unknown", 1, Map.of());
+        observe.log("unknown", LogSeverity.INFO, "body", Map.of());
+        try (var span = observe.trace("SendMessage", SignalKind.CLIENT, Map.of())) {
+            span.attributes(Map.of("not.allowed", "value"));
+        }
+        assertTrue(metrics.collectAllMetrics().isEmpty());
+    }
+
+    @Test void payloadPolicyOmitsA2aContentsWithoutChangingValidationOrOtherLogs() {
+        var restricted = new Observability(sdk, new java.util.concurrent.atomic.AtomicBoolean(true), false, false);
+        var attributes = Map.<String, Object>of("extension.name", "task-t", "task.type", "test",
+            "request", "request-secret", "operation.name", "SendMessage");
+        try (var span = restricted.trace("SendMessage", SignalKind.CLIENT, attributes)) {
+            span.attributes(Map.of("response", "response-secret"));
+            restricted.log("message", LogSeverity.INFO, "message-secret",
+                Map.of("extension.name", "task-t", "task.type", "test"), span);
+            restricted.logRecord(LogSeverity.INFO, "general-body", Map.of());
+        }
+        var span = spans.getFinishedSpanItems().get(0);
+        assertNull(span.getAttributes().get(AttributeKey.stringKey(Definitions.A2A_PREFIX + "request")));
+        assertNull(span.getAttributes().get(AttributeKey.stringKey(Definitions.A2A_PREFIX + "response")));
+        assertEquals("test", span.getAttributes().get(AttributeKey.stringKey(Definitions.PREFIX + "task.type")));
+        assertEquals("[REDACTED]", logs.getFinishedLogRecordItems().get(0).getBody().asString());
+        assertEquals("general-body", logs.getFinishedLogRecordItems().get(1).getBody().asString());
+        try (var rejected = restricted.trace("SendMessage", SignalKind.CLIENT,
+                Map.of("extension.name", "task-t", "task.type", "test", "request", 123))) { }
+        assertEquals(1, spans.getFinishedSpanItems().size());
+    }
 
     @Test void taskSignalsAreConvertedAndLinked() {
         Map<String, String> attrs = Map.of("extension.name", "TASK-T", "task.type", "diagnosis", "task.object", "demo");
         ObservationSpan span = observe.trace("SendMessage", SignalKind.CLIENT, attrs);
         observe.log("message", LogSeverity.INFO, "token=abc https://u:p@example.com/path?token=x", attrs, span);
-        observe.metric("task.duration", 42000, Map.of("task.type", "diagnosis", "task.object", "demo"), span);
+        observe.metric("task.duration", 42, Map.of("task.type", "diagnosis", "task.object", "demo"), span);
         observe.metric("task.count", 1, Map.of("task.type", "diagnosis", "task.status", "completed"), span);
         span.ok(); span.end(); span.end();
         var data = spans.getFinishedSpanItems().get(0);
@@ -70,9 +127,9 @@ class ObservabilityTest {
         assertFalse(log.getBody().asString().contains("?token"));
         assertFalse(log.getBody().asString().contains("u:p"));
         MetricData duration = metric("task.duration");
-        assertEquals("ms", duration.getUnit());
+        assertEquals("s", duration.getUnit());
         var point = duration.getHistogramData().getPoints().iterator().next();
-        assertEquals(1, point.getCount()); assertEquals(42000, point.getSum());
+        assertEquals(1, point.getCount()); assertEquals(42, point.getSum());
         var exemplar = point.getExemplars().get(0);
         assertEquals(data.getTraceId(), exemplar.getSpanContext().getTraceId());
         assertEquals(data.getSpanId(), exemplar.getSpanContext().getSpanId());
@@ -229,6 +286,10 @@ class ObservabilityTest {
         observe.metric("unknown", 1, task());
         observe.metric("task.count", 1, Map.of());
         observe.metric("task.count", 999, Map.of("task.type", "x", "extension.name", "task-t"));
+        observe.metric("authorization.count", 1, Map.of("authorization.result", "allowed"));
+        observe.metric("authorization.duration", 1, Map.of("authorization.policy.operation.type", "create"));
+        observe.metric("authorization.preauthorize.count", 1, Map.of("authorization.stage", "preauthorize"));
+        observe.metric("authorization.execute.count", 1, Map.of("authorization.stage", "execute"));
         assertTrue(spans.getFinishedSpanItems().isEmpty());
         assertTrue(logs.getFinishedLogRecordItems().isEmpty());
         assertTrue(metrics.collectAllMetrics().isEmpty());

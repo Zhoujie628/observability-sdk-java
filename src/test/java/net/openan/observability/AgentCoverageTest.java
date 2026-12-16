@@ -49,8 +49,8 @@ class AgentCoverageTest {
             var observe = new Observability(sdk);
             var substep = Map.of("gen_ai.agent.name", "diagnosis-agent", "substep.name", "retrieve-alarms", "substep.status", "active");
             var span = observe.trace("substep.retrieve-alarms", SignalKind.INTERNAL, substep);
-            observe.log("agent.lcm", LogSeverity.INFO, "agent started", Map.of(
-                "gen_ai.agent.name", "diagnosis-agent", "agent.role", "diagnosis", "agent.skills", List.of("retrieve", "reason"), "agent.state", "running"), span);
+            observe.log("agent.lcm", LogSeverity.INFO, "agent online", Map.of(
+                "gen_ai.agent.name", "diagnosis-agent", "agent.role", "diagnosis", "agent.skills", List.of("retrieve", "reason"), "agent.state", "online"), span);
             observe.log("substep", LogSeverity.INFO, "substep started", Map.of(
                 "gen_ai.agent.name", "diagnosis-agent", "substep.name", "retrieve-alarms", "substep.status", "active", "workflow.step.name", "diagnosis", "workflow.step.id", "step-1"), span);
             observe.metric("substep.duration", 8, Map.of("substep.status", "success", "gen_ai.agent.name", "diagnosis-agent"));
@@ -66,6 +66,8 @@ class AgentCoverageTest {
             assertEquals(List.of("retrieve", "reason"), logs.getFinishedLogRecordItems().get(0).getAttributes()
                 .get(AttributeKey.stringArrayKey(Definitions.PREFIX + "agent.skills")));
             assertEquals(4, metrics.collectAllMetrics().size());
+            metrics.collectAllMetrics().stream().filter(metric -> metric.getName().endsWith(".duration"))
+                .forEach(metric -> assertEquals("s", metric.getUnit()));
             assertTrue(metrics.collectAllMetrics().stream().anyMatch(metric -> metric.getName().equals("gen_ai.client.inference.usage.input_tokens")));
         }
     }
@@ -81,7 +83,7 @@ class AgentCoverageTest {
             var observe = new Observability(sdk);
             observe.trace("substep.work", SignalKind.INTERNAL, Map.of("gen_ai.agent.name", "a", "substep.name", "work", "substep.status", "custom", "workflow.id", "wf-1")).end();
             observe.metric("gen_ai.client.inference.usage.input_tokens", 1, Map.of("gen_ai.operation.name", "chat", "gen_ai.provider.name", "openai", "gen_ai.token.modality", 1));
-            observe.log("agent.lcm", LogSeverity.INFO, "invalid", Map.of("gen_ai.agent.name", "a", "agent.state", "running", "workflow.id", "wf-1"));
+            observe.log("agent.lcm", LogSeverity.INFO, "invalid", Map.of("gen_ai.agent.name", "a", "agent.state", "online", "workflow.id", "wf-1"));
             assertTrue(spans.getFinishedSpanItems().isEmpty());
             assertTrue(metrics.collectAllMetrics().isEmpty());
             assertTrue(logs.getFinishedLogRecordItems().isEmpty());

@@ -8,7 +8,7 @@ For a durable task, `TaskTraceContext.capture(Context.current())` returns an opt
 
 Rejected structured signals and general logs produce a local diagnostic warning containing a fixed `reason` code. The SDK does not include caller-supplied names, attribute values, bodies or exception messages in these warnings. `logRecord` remains a general OpenTelemetry log API: its attributes follow the general-log value rules rather than the structured signal whitelist. These diagnostics do not themselves guarantee that a log exporter is operational.
 
-Exception events contain the exception type and sanitized message; stack traces are not exported through `ObservationSpan.error`. General-log attributes with credential-related keys are redacted. These heuristics do not identify every possible secret or personal identifier, so callers should still avoid passing sensitive content.
+Exception events contain the exception type and message; stack traces are not exported through `ObservationSpan.error`. Recorded values may contain sensitive content, so callers should avoid passing it.
 
 Trace and log batch queues are in memory. An exporter retry, flush, or a persistent queue in a downstream Collector does not guarantee delivery while the Collector itself is unreachable or across an application restart. The SDK does not currently implement a durable local queue or replay; deployments requiring that guarantee need a separately designed and tested local durable forwarding path.
 
@@ -24,17 +24,41 @@ Application code ──> Observability SDK ──> OpenTelemetry SDK ──OTLP�
                               └── Agent / Substep
 ```
 
+`sdk.exportFailureCounts()` returns a local immutable snapshot of failed export batches for trace, metric, and log. Counts persist across flushes and exporter updates and reset with the SDK instance. They exclude queue drops, rejected inputs, and failures before exporter invocation; they do not prove backend storage.
+
+
 ## Supported signals
 
 | Category | Traces | Metrics | Logs | Definition |
 |---|---|---|---|---|
-| A2A / A2A-T | A2A messages, tasks, and streaming calls; four A2A-T extensions | 2 A2A metrics and 8 A2A-T metrics | `message` | [`a2at.yaml`](src/main/resources/observability/en/a2at.yaml) |
-| Workflow | `workflow`, `step.<name>` | `workflow.duration`, `workflow.count`, `step.duration`, `step.count` | Workflow and step events | [`workflow.yaml`](src/main/resources/observability/en/workflow.yaml) |
-| Agent | `substep.<name>` | `substep.duration`, `substep.count`, `gen_ai.client.inference.usage.input_tokens` / `output_tokens` | Agent lifecycle and substep events | [`agent.yaml`](src/main/resources/observability/en/agent.yaml) |
+| A2A / A2A-T | A2A messages, tasks, and streaming calls; four A2A-T extensions | 2 A2A metrics and 7 A2A-T metrics | `message` | [Runtime definition](src/main/resources/observability/zh/a2at.yaml) |
+| Workflow | `workflow`, `step.<name>` | `workflow.duration`, `workflow.count`, `step.duration`, `step.count` | Workflow and step events | [Runtime definition](src/main/resources/observability/zh/workflow.yaml) |
+| Agent | `substep.<name>` | `substep.duration`, `substep.count`, `gen_ai.client.inference.usage.input_tokens` / `output_tokens` | Agent lifecycle and substep events | [Runtime definition](src/main/resources/observability/zh/agent.yaml) |
 
-Each YAML file defines its version, attribute types, signal names, metric dimensions, and required attributes. Update the applicable YAML file and increment its `version` when the signal definition changes. The SDK validates signal names and attribute allowlists before export.
+The runtime loads the definitions under `src/main/resources/observability/zh/`; the English copies under `observability/en/` are references only. Each runtime YAML defines its version, attribute types, signal names, metric dimensions, and required attributes. Update the runtime definition and its reference copy together, and increment its `version` when the signal definition changes. The SDK validates signal names and attribute allowlists before export.
 
 `extension.name` is the A2A-T branching field. Its value—`task-t`, `negotiation-t`, `notification-t`, or `authorization-t`—selects the span and log attribute allowlist for that extension. Other attributes are validated by name, type, signal scope, and requiredness; business values are not constrained.
+
+Use `observe.log` for allowlisted structured logs. `observe.logRecord` emits a general OpenTelemetry LogRecord; its optional event name is stored in the standard EventName field and is not duplicated as an `event.name` attribute.
+
+## Versions and build scope
+
+The following source POM combination is the baseline for building this repository; it is not a compatibility guarantee for other versions.
+
+| Module | Source version | Direct dependency / build requirement |
+|---|---|---|
+| Core SDK | `0.1.0-SNAPSHOT` | JDK 17+, OpenTelemetry 1.68.0 |
+| A2A Java adapter | `0.1.0-SNAPSHOT` | matching core, A2A Java `1.2.0.Final` |
+| A2A-T LLM adapter | `0.1.0-SNAPSHOT` | matching core, A2A-T LLM `1.1.1` |
+| Log4j2 adapter | `0.1.0-SNAPSHOT` | matching core; application provides Log4j2 Core, source POM uses `2.25.3` |
+
+On 2026-12-08, Maven Central metadata for `net.openan:observability-sdk` listed `0.0.1-rc.1`, while metadata for the three adapter coordinates returned 404. Publication status can change; check the repository before consuming an artifact. Source on `main` is not evidence that a feature is in a published release.
+
+The root Maven build includes only the core SDK. For source development, run `mvn -B -ntp install` at the root, then `mvn -B -ntp clean verify` or `install` in each required adapter directory. A successful adapter or consumer build proves compilation and its tests, not behavior with a real Collector, application framework, or storage backend.
+
+See [integration coverage](doc/en/integration-coverage.md) for framework boundaries, integration locations and a method for measuring adoption cost.
+
+See [OTel mapping](doc/en/otel-mapping.md) for concrete input, field, unit and correlation examples.
 
 ## Quick start
 
@@ -76,6 +100,7 @@ import net.openan.observability.LogSeverity;
 import net.openan.observability.ObservabilitySdk;
 import net.openan.observability.SdkConfig;
 import net.openan.observability.SignalKind;
+import net.openan.observability.SignalNames;
 
 try (var sdk = ObservabilitySdk.start(SdkConfig.builder()
         .serviceName("diagnosis-agent")
@@ -90,7 +115,7 @@ try (var sdk = ObservabilitySdk.start(SdkConfig.builder()
     try (var span = observe.trace("SendMessage", SignalKind.CLIENT, task)) {
         observe.log("message", LogSeverity.INFO,
             "diagnosis completed", task, span);
-        observe.metric("task.duration", 42_000, Map.of("task.type", "diagnosis"));
+        observe.metric("task.duration", 42, Map.of("task.type", "diagnosis"));
         observe.metric("task.count", 1, Map.of("task.type", "diagnosis"));
         span.ok();
     }
@@ -100,10 +125,11 @@ try (var sdk = ObservabilitySdk.start(SdkConfig.builder()
         "workflow.id", "wf-001",
         "workflow.type", "fault-diagnosis",
         "workflow.status", "running");
-    try (var span = observe.trace("workflow", SignalKind.INTERNAL, workflow)) {
-        observe.metric("workflow.duration", 42, Map.of(
+    try (var span = observe.trace(SignalNames.Trace.WORKFLOW, SignalKind.INTERNAL, workflow)) {
+        observe.metric(SignalNames.Metric.WORKFLOW_DURATION, 42, Map.of(
             "workflow.type", "fault-diagnosis",
             "workflow.status", "completed"));
+        span.attributes(Map.of("workflow.status", "completed"));
         span.ok();
     }
 
@@ -113,15 +139,16 @@ try (var sdk = ObservabilitySdk.start(SdkConfig.builder()
         "substep.name", "retrieve-alarms",
         "substep.status", "active");
     try (var span = observe.trace("substep.retrieve-alarms", SignalKind.INTERNAL, substep)) {
+        // Illustrative value only; report the usage returned by the actual model response.
         observe.metric("gen_ai.client.inference.usage.input_tokens", 120, Map.of(
             "gen_ai.operation.name", "chat",
             "gen_ai.provider.name", "openai",
             "gen_ai.token.modality", "text",
             "gen_ai.agent.name", "diagnosis-agent",
             "gen_ai.request.model", "model-1"));
-        observe.log("agent.lcm", LogSeverity.INFO, "agent running", Map.of(
+        observe.log("agent.lcm", LogSeverity.INFO, "agent online", Map.of(
             "gen_ai.agent.name", "diagnosis-agent",
-            "agent.state", "running"), span);
+            "agent.state", "online"), span);
         span.ok();
     }
 
@@ -161,7 +188,7 @@ try (var scope = TraceContextPropagation.extractToCurrent(requestHeaders, header
 
 - A2A traces support `SendMessage`, `SendStreamingMessage`, `SendStreamingMessage-event`, `SendStreamingMessage-end`, and the task operations (`GetTask`, `CancelTask`, `ListTasks`, `SubscribeToTask`, and the push-notification config operations). Streaming and subscription event/end spans are children of their call span when a valid context is available.
 - The A2A metrics are `gen_ai.client.operation.duration` and `gen_ai.agent.a2a.streaming.duration`; both require `operation.name`.
-- A2A-T includes Task-T, Negotiation-T, Notification-T, and Authorization-T. Metrics include `task.duration`, `task.count`, `negotiation.rounds`, `negotiation.count`, `notification.count`, and three Authorization metrics.
+- A2A-T includes Task-T, Negotiation-T, Notification-T, and Authorization-T. Metrics include `task.duration`, `task.count`, `negotiation.rounds`, `negotiation.count`, `notification.count`, and two Authorization metrics (`authorization.count`, `authorization.duration`).
 - `SendMessage`, `SendStreamingMessage`, and `message` use `extension.name` to select extension attributes. Task-T requires a non-blank `task.type`.
 
 ### Workflow
@@ -178,6 +205,10 @@ try (var scope = TraceContextPropagation.extractToCurrent(requestHeaders, header
 
 Short attribute names and `gen_ai.agent.a2at.`-prefixed attribute names are both accepted; the SDK exports the OpenTelemetry name declared in YAML. A signal is rejected if the same attribute is supplied in both forms. Rejected traces, metrics, and logs are not sent to the Collector, and diagnostics do not include input values.
 
+`SdkConfig.builder().captureA2aPayloads(false)` omits the A2A `request` and `response` span attributes and replaces structured `message` log bodies with `[REDACTED]`, after validating the original input. It defaults to `true` for compatibility. The setting does not filter other attributes, general logs, exception messages, or telemetry sent through other SDKs. Set it before startup; changing it requires a new SDK instance.
+
+`SdkConfig.builder().redactSensitiveData(true)` redacts bearer tokens, passwords, API keys, Authorization headers, and URL user credentials in string attribute values and log bodies. It defaults to `false`. Set it before startup; changing it requires a new SDK instance.
+
 ## OTLP configuration
 
 | Builder method | Environment variable | Default |
@@ -186,6 +217,7 @@ Short attribute names and `gen_ai.agent.a2at.`-prefixed attribute names are both
 | `protocol` | `OTEL_EXPORTER_OTLP_PROTOCOL` | `grpc`; `http/protobuf` is also supported |
 | `serviceName` | `OTEL_SERVICE_NAME` | `unknown_service` |
 | `metricInterval` | `OTEL_METRIC_EXPORT_INTERVAL` | `60000` milliseconds |
+| — | `OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION` | `explicit_bucket_histogram`; `base2_exponential_bucket_histogram` is also supported |
 | `headers(Map)` / `header(name, value)` | `OTEL_EXPORTER_OTLP_HEADERS` | No request headers |
 | `trustedCertificate(Path)` | `OTEL_EXPORTER_OTLP_CERTIFICATE` | System trust store |
 | `clientCertificate(Path)` + `clientPrivateKey(Path)` | — | No client certificate |
@@ -193,6 +225,8 @@ Short attribute names and `gen_ai.agent.a2at.`-prefixed attribute names are both
 | `enabled(boolean)` | — | `true` |
 | `spanBatch(BatchConfig)` | — | queue `2048`, batch `512`, delay `5s`, timeout `30s` |
 | `logBatch(BatchConfig)` | — | queue `2048`, batch `512`, delay `1s`, timeout `30s` |
+
+Histogram aggregation applies to every histogram and is fixed when the SDK starts. Exponential histograms require compatible storage and queries; see the [local storage guide](deploy/local-storage/README.md#exponential-histograms).
 
 For HTTP/Protobuf, provide the Collector base address. The SDK appends `/v1/traces`, `/v1/metrics`, and `/v1/logs`. `https` enables TLS; an endpoint must use `https` when a trusted CA or a client certificate is configured. Request headers are shared by all three exporters. Set environment headers as `key=value,key2=value2` and percent-encode values; pass raw values through the builder. OTLP `http/json` is not currently supported.
 
@@ -221,13 +255,15 @@ var traceBatch = BatchConfig.builder()
     .build();
 ```
 
-Optional integrations are built separately:
+Optional integrations use separate Maven POMs and are not included in the core artifact:
 
-- [`observability-sdk-a2a-java`](observability-sdk-a2a-java/): A2A Java client transport spans, duration metrics, and W3C propagation. Stream duration requires an actual transport completion callback.
-- [`observability-sdk-a2at-llm`](observability-sdk-a2at-llm/): token metrics from usage reported by an A2A-T LLM client.
-- [`observability-sdk-log4j2`](observability-sdk-log4j2/): forwards selected Log4j2 events and uses MDC `traceId` and `spanId` when no current context exists.
+- [`observability-sdk-a2a-java`](observability-sdk-a2a-java/) wraps A2A Java 1.2 client transports and server request handlers. It collects synchronous protocol calls and propagates W3C context. Server headers must be supplied by the host framework. The standard client streaming API has no completion callback, so it only propagates context; the overload that accepts the real transport completion stage records the full stream. Server stream spans end with the publisher; unary server spans measure handler invocation, not task completion.
+- [`observability-sdk-a2at-llm`](observability-sdk-a2at-llm/) records token metrics from usage actually returned by an A2A-T LLM client; it does not estimate missing usage.
+- [`observability-sdk-log4j2`](observability-sdk-log4j2/) forwards events with a configured Marker. `create` validates structured signal attributes and prefers valid MDC IDs; `createGeneral` accepts ordinary MDC fields and prefers a valid current context.
 
 ## Examples and verification
+
+The independent consumer and local storage instructions are available in both languages: [Consumer Smoke](consumer-smoke/README.md) · [中文](consumer-smoke/README.zh-CN.md); [Local Storage](deploy/local-storage/README.md) · [中文](deploy/local-storage/README.zh-CN.md).
 
 | Location | Purpose |
 |---|---|

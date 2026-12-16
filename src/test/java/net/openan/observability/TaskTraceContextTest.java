@@ -54,6 +54,71 @@ class TaskTraceContextTest {
         assertThrows(UnsupportedOperationException.class, () -> restored.headers().put("other", "value"));
     }
 
+    @Test void restoresParentAcrossIndependentJvmProcesses(@TempDir Path directory) throws Exception {
+        Path file = directory.resolve("task.properties");
+        assertEquals(0, worker("save", file, "task-1"));
+        var saved = new Properties();
+        try (var input = Files.newInputStream(file)) { saved.load(input); }
+        assertNotNull(saved.getProperty("traceparent"));
+        assertEquals(0, worker("restore", file, "task-1"));
+        assertEquals(2, worker("restore", file, "other-task"));
+        saved.setProperty("traceparent", "invalid");
+        try (var output = Files.newOutputStream(file)) { saved.store(output, "test only"); }
+        assertEquals(3, worker("restore", file, "task-1"));
+    }
+
+    private static int worker(String action, Path file, String taskId) throws Exception {
+        String executable = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        String classpath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
+        var process = new ProcessBuilder(executable, "-cp", classpath, Worker.class.getName(), action,
+            file.toString(), taskId).redirectErrorStream(true).start();
+        if (!process.waitFor(15, java.util.concurrent.TimeUnit.SECONDS)) {
+            process.destroyForcibly();
+            process.waitFor();
+            fail("child JVM timed out");
+        }
+        String output = new String(process.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        assertFalse(output.contains("Exception"), output);
+        return process.exitValue();
+    }
+
+    /** Synthetic task storage for cross-process validation, not a production task store. */
+    public static class Worker {
+        public static void main(String[] args) throws Exception {
+            Path file = Path.of(args[1]);
+            String taskId = args[2];
+            var exporter = io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter.create();
+            try (var provider = io.opentelemetry.sdk.trace.SdkTracerProvider.builder()
+                    .addSpanProcessor(io.opentelemetry.sdk.trace.export.SimpleSpanProcessor.create(exporter)).build();
+                    var otel = io.opentelemetry.sdk.OpenTelemetrySdk.builder().setTracerProvider(provider).build()) {
+                var observe = new Observability(otel);
+                var attributes = Map.of("workflow.id", taskId, "workflow.type", "test", "workflow.status", "running");
+                if (args[0].equals("save")) {
+                    try (var span = observe.trace("workflow", SignalKind.INTERNAL, attributes);
+                            var scope = span.makeCurrent()) {
+                        var carrier = TaskTraceContext.capture(Context.current()).orElseThrow();
+                        var properties = new Properties();
+                        properties.putAll(carrier.headers());
+                        properties.setProperty("task.id", taskId);
+                        try (var output = Files.newOutputStream(file)) { properties.store(output, "test only"); }
+                    }
+                } else {
+                    var stored = new Properties();
+                    try (var input = Files.newInputStream(file)) { stored.load(input); }
+                    if (!taskId.equals(stored.getProperty("task.id"))) { System.exit(2); }
+                    var carrier = TaskTraceContext.fromHeaders(Map.of("traceparent", stored.getProperty("traceparent")));
+                    if (carrier.isEmpty()) { System.exit(3); }
+                    var remote = Span.fromContext(carrier.orElseThrow().restore()).getSpanContext();
+                    try (var scope = carrier.orElseThrow().restore().makeCurrent();
+                            var span = observe.trace("workflow", SignalKind.INTERNAL, attributes)) { }
+                    var child = exporter.getFinishedSpanItems().get(0);
+                    if (!child.getTraceId().equals(remote.getTraceId()) || !child.getParentSpanId().equals(remote.getSpanId())
+                            || !remote.isRemote()) throw new IllegalStateException("context mismatch");
+                }
+            }
+        }
+    }
+
     @Test void missingOrInvalidCarrierDoesNotInventParent() {
         assertTrue(TaskTraceContext.capture(Context.root()).isEmpty());
         assertTrue(TaskTraceContext.fromHeaders(Map.of()).isEmpty());

@@ -1,0 +1,22 @@
+groups:
+  - name: collector-metric-delivery
+    rules:
+      - alert: CollectorMetricsExportFailure
+        expr: (increase(otelcol_exporter_send_failed_metric_points_total[5m]) > 0) or (otelcol_exporter_send_failed_metric_points_total > 0 unless otelcol_exporter_send_failed_metric_points_total offset 5m)
+        labels:
+          severity: warning
+        annotations:
+          summary: Collector metric export failures were detected
+      - alert: CollectorMetricsEnqueueFailure
+        expr: (increase(otelcol_exporter_enqueue_failed_metric_points_total[5m]) > 0) or (otelcol_exporter_enqueue_failed_metric_points_total > 0 unless otelcol_exporter_enqueue_failed_metric_points_total offset 5m)
+        labels:
+          severity: warning
+        annotations:
+          summary: Collector metric queue rejected data points
+      - alert: CollectorInternalMetricsUnavailable
+        expr: absent(up{job="collector-internal"}) or up{job="collector-internal"} == 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: Collector internal metrics are unavailable

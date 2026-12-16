@@ -1,0 +1,21 @@
+global:
+  scrape_interval: 15s
+  external_labels:
+    cluster: openan-local
+    replica: prometheus-0
+
+otlp:
+  promote_resource_attributes:
+    - service.name
+
+storage:
+  exemplars:
+    max_exemplars: 100000
+
+rule_files:
+  - /etc/prometheus/prometheus-metrics-window-alerts.yaml
+
+scrape_configs:
+  - job_name: collector-internal
+    static_configs:
+      - targets: [collector:8888]

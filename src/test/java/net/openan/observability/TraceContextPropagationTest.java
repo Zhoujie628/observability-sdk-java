@@ -115,7 +115,7 @@ class TraceContextPropagationTest {
         var exporter = InMemorySpanExporter.create();
         try (var sdk = OpenTelemetrySdk.builder().setTracerProvider(SdkTracerProvider.builder()
             .addSpanProcessor(SimpleSpanProcessor.create(exporter)).build()).build()) {
-            var span = new Observability(sdk).trace("SendMessage", SignalKind.CLIENT, Map.of());
+            var span = new Observability(sdk, new java.util.concurrent.atomic.AtomicBoolean(true), true, true).trace("SendMessage", SignalKind.CLIENT, Map.of());
             span.error(new IllegalStateException("password=synthetic-secret"));
             span.end();
             var data = exporter.getFinishedSpanItems().get(0);
