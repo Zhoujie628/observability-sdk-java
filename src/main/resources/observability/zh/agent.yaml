@@ -22,7 +22,7 @@ metrics:
     description: 'Agent 子步骤执行耗时分布（维度：子步骤终态 × Agent）'
     type: histogram
     value_type: number
-    unit: ms
+    unit: s
     attributes:
       allowed: [substep.status, gen_ai.agent.name]
       required: [substep.status, gen_ai.agent.name]

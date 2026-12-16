@@ -11,8 +11,8 @@ attributes:
   extensions: {otel_name: gen_ai.agent.a2a.extensions, type: string, source: a2a, signals: S, value_range: 'Free string, extension identifier list', description: 'A2A extension identifiers carried by the request'}
   parts.number: {otel_name: gen_ai.agent.a2a.parts.number, type: integer, source: a2a, signals: S, value_range: 'Non-negative integer', description: 'Number of message parts, non-negative integer'}
   config_id: {otel_name: gen_ai.agent.a2a.config_id, type: string, source: a2a, signals: S, value_range: 'Free string', description: 'Push notification config ID'}
-  request: {otel_name: gen_ai.agent.a2a.request, type: string, source: a2a, signals: S, value_range: 'Free string, redacted before recording', description: 'Request content, redacted before recording'}
-  response: {otel_name: gen_ai.agent.a2a.response, type: string, source: a2a, signals: S, value_range: 'Free string, redacted before recording', description: 'Response content, redacted before recording'}
+  request: {otel_name: gen_ai.agent.a2a.request, type: string, source: a2a, signals: S, value_range: 'Free string', description: 'Request content'}
+  response: {otel_name: gen_ai.agent.a2a.response, type: string, source: a2a, signals: S, value_range: 'Free string', description: 'Response content'}
   streaming-event: {otel_name: gen_ai.agent.a2a.streaming-event, type: string, source: a2a, signals: S, value_range: 'Free string (e.g. status update)', description: 'Streaming event type'}
   error.type: {otel_name: error.type, type: string, source: gen_ai, signals: SM, value_range: 'Low-cardinality error code (e.g. timeout)', description: 'Error type, low-cardinality error code, OTel standard attribute'}
   gen_ai.system: {otel_name: gen_ai.system, type: string, source: gen_ai, signals: M, value_range: 'Only a2a allowed (enforced at runtime)', description: 'GenAI system identifier, OTel standard attribute; this SDK only allows the value a2a'}
@@ -41,7 +41,7 @@ attributes:
   negotiation.performative: {otel_name: gen_ai.agent.a2at.negotiation.performative, type: string, source: openan, value_range: 'E.g. propose/accept/reject', description: 'Negotiation speech act (e.g. propose/accept/reject)'}
   notification.topic: {otel_name: gen_ai.agent.a2at.notification.topic, type: string, source: openan, value_range: 'Low-cardinality notification topic', description: 'Notification topic, low cardinality'}
   notification.result: {otel_name: gen_ai.agent.a2at.notification.result, type: string, source: openan, value_range: 'Conventional sent/failed', description: 'Notification delivery result, used to compute the notification success rate; metric dimensions and Notification-T Span / Log share the same values, and the application writes it to the Span / Log at the end'}
-  push.notification.url: {otel_name: gen_ai.agent.a2at.push.notification.url, type: string, source: openan, value_range: 'URL string, redacted before recording', description: 'Push notification callback URL, redacted before recording'}
+  push.notification.url: {otel_name: gen_ai.agent.a2at.push.notification.url, type: string, source: openan, value_range: 'URL string', description: 'Push notification callback URL'}
   authorization.stage: {otel_name: gen_ai.agent.a2at.authorization.stage, type: string, source: openan, value_range: 'E.g. preauthorize/execute/manual-review', description: 'Authorization stage (e.g. preauthorize/execute/manual-review)'}
   authorization.policy.operation.type: {otel_name: gen_ai.agent.a2at.authorization.policy.operation.type, type: string, source: openan, value_range: 'add/modify/delete', description: 'Authorization policy operation type, low cardinality'}
   authorization.result: {otel_name: gen_ai.agent.a2at.authorization.result, type: string, source: openan, value_range: 'Conventional allowed/denied; record error for failed execution', description: 'Authorization decision result, used to compute the authorization pass rate; metric dimensions and Authorization-T Span / Log share the same values, and the application writes it to the Span / Log at the end'}
@@ -75,7 +75,7 @@ metrics:
     description: 'Task-T task execution duration distribution'
     type: histogram
     value_type: number
-    unit: ms
+    unit: s
     extension: task-t
     attributes:
       allowed: [task.type, task.object, task.status]
@@ -141,7 +141,7 @@ metrics:
     description: 'Authorization-T authorization duration distribution'
     type: histogram
     value_type: number
-    unit: ms
+    unit: s
     extension: authorization-t
     attributes:
       allowed: [authorization.stage, authorization.policy.operation.type, authorization.result]

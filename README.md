@@ -8,7 +8,7 @@ For a durable task, `TaskTraceContext.capture(Context.current())` returns an opt
 
 Rejected structured signals and general logs produce a local diagnostic warning containing a fixed `reason` code. The SDK does not include caller-supplied names, attribute values, bodies or exception messages in these warnings. `logRecord` remains a general OpenTelemetry log API: its attributes follow the general-log value rules rather than the structured signal whitelist. These diagnostics do not themselves guarantee that a log exporter is operational.
 
-Exception events contain the exception type and sanitized message; stack traces are not exported through `ObservationSpan.error`. General-log attributes with credential-related keys are redacted. These heuristics do not identify every possible secret or personal identifier, so callers should still avoid passing sensitive content.
+Exception events contain the exception type and message; stack traces are not exported through `ObservationSpan.error`. Recorded values may contain sensitive content, so callers should avoid passing it.
 
 Trace and log batch queues are in memory. An exporter retry, flush, or a persistent queue in a downstream Collector does not guarantee delivery while the Collector itself is unreachable or across an application restart. The SDK does not currently implement a durable local queue or replay; deployments requiring that guarantee need a separately designed and tested local durable forwarding path.
 
@@ -115,7 +115,7 @@ try (var sdk = ObservabilitySdk.start(SdkConfig.builder()
     try (var span = observe.trace("SendMessage", SignalKind.CLIENT, task)) {
         observe.log("message", LogSeverity.INFO,
             "diagnosis completed", task, span);
-        observe.metric("task.duration", 42_000, Map.of("task.type", "diagnosis"));
+        observe.metric("task.duration", 42, Map.of("task.type", "diagnosis"));
         observe.metric("task.count", 1, Map.of("task.type", "diagnosis"));
         span.ok();
     }

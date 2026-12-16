@@ -73,12 +73,18 @@ class RuntimeConfigurationTest {
                 replace.setAccessible(true);
                 var exporter = InMemoryMetricExporter.create();
                 replace.invoke(tracking, exporter);
-                sdk.observe().metric("task.duration", 42000, Map.of("task.type", "diagnosis", "task.object", "demo"));
+                sdk.observe().metric("task.duration", 0.042, Map.of("task.type", "diagnosis", "task.object", "demo"));
                 assertTrue(sdk.flush(5, TimeUnit.SECONDS));
                 var metric = exporter.getFinishedMetricItems().stream()
                     .filter(item -> item.getName().endsWith("task.duration")).findFirst().orElseThrow();
                 assertEquals(config == classic ? MetricDataType.HISTOGRAM : MetricDataType.EXPONENTIAL_HISTOGRAM,
                     metric.getType());
+                assertEquals("s", metric.getUnit());
+                if (config == classic) {
+                    var point = metric.getHistogramData().getPoints().iterator().next();
+                    assertEquals(0.042, point.getSum());
+                    assertTrue(point.getBoundaries().contains(0.05));
+                }
                 var update = sdk.updateExporters(config == classic ? exponential : classic);
                 update.join(5, TimeUnit.SECONDS);
                 assertFalse(update.isSuccess());
@@ -203,6 +209,44 @@ class RuntimeConfigurationTest {
             serverExecutor.shutdownNow();
             closeExecutor.shutdownNow();
         }
+    }
+
+    @Test
+    void redactionSettingControlsActualOtlpExports() throws Exception {
+        var bodies = new ConcurrentLinkedQueue<String>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+        server.createContext("/", exchange -> {
+            bodies.add(new String(exchange.getRequestBody().readAllBytes(), java.nio.charset.StandardCharsets.ISO_8859_1));
+            exchange.getResponseHeaders().set("Content-Type", "application/x-protobuf");
+            exchange.sendResponseHeaders(200, -1);
+            exchange.close();
+        });
+        server.start();
+        try {
+            for (boolean redact : new boolean[] {false, true}) {
+                bodies.clear();
+                var builder = config("http://localhost:" + server.getAddress().getPort());
+                if (redact) builder.redactSensitiveData(true);
+                try (var sdk = ObservabilitySdk.start(builder.build())) {
+                    assertEquals(Boolean.toString(redact), sdk.diagnosticSummary().get("redactSensitiveData"));
+                    var attrs = Map.of("extension.name", "task-t", "task.type", "test",
+                        "request", "password=synthetic-request");
+                    try (var span = sdk.observe().trace("SendMessage", SignalKind.CLIENT, attrs)) {
+                        span.attributes(Map.of("response", "token=synthetic-response"));
+                        span.error(new IllegalStateException("password=synthetic-exception"));
+                        sdk.observe().logRecord(LogSeverity.INFO, "password=synthetic-body",
+                            Map.of("api_key", "synthetic-key"));
+                    }
+                    assertTrue(sdk.flush(5, TimeUnit.SECONDS));
+                    String exported = String.join("", bodies);
+                    for (String secret : java.util.List.of("synthetic-request", "synthetic-response",
+                            "synthetic-exception", "synthetic-body", "synthetic-key")) {
+                        assertEquals(!redact, exported.contains(secret), secret);
+                    }
+                    if (redact) assertTrue(exported.contains("[REDACTED]"));
+                }
+            }
+        } finally { server.stop(0); }
     }
 
     @Test

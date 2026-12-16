@@ -113,7 +113,7 @@ public final class ConsumerAllSignals {
                             "workflow.step.name", stepName, "workflow.step.id", "step-1", "workflow.step.status", "running",
                             "workflow.step.owner_agent", "consumer-agent"), stepSpan);
                         emitAgentSignals(observe, runId, stepName, substepDuration, stepSpan, agentWork);
-                        observe.metric("step.duration", stepDuration, Map.of(
+                        observe.metric("step.duration", stepDuration / 1000.0, Map.of(
                             "workflow.step.status", stepStatus, "gen_ai.agent.name", "consumer-agent"));
                         stepSpan.attributes(Map.of("workflow.step.status", stepStatus));
                         observe.log("step", LogSeverity.INFO, "Workflow step " + workflowStatus, Map.of(
@@ -122,7 +122,7 @@ public final class ConsumerAllSignals {
                         stepSpan.ok();
                     }
                 }
-                observe.metric("workflow.duration", workflowDuration, Map.of("workflow.type", workflowType, "workflow.status", workflowStatus));
+                observe.metric("workflow.duration", workflowDuration / 1000.0, Map.of("workflow.type", workflowType, "workflow.status", workflowStatus));
                 observe.metric("workflow.count", 1, Map.of("workflow.type", workflowType, "workflow.status", workflowStatus));
                 workflowSpan.attributes(Map.of("workflow.status", workflowStatus));
                 observe.log("workflow", LogSeverity.INFO, "Workflow " + workflowStatus, Map.ofEntries(
@@ -142,7 +142,7 @@ public final class ConsumerAllSignals {
             try (var clientScope = client.makeCurrent()) {
                 observe.log(MESSAGE_LOG, LogSeverity.INFO, "Task request dispatched", Map.of(
                     "extension.name", "task-t", "task.type", "fault-diagnosis", "task.object", "alarm-cluster-17"), client);
-                observe.metric("task.duration", 950.0, Map.of("task.type", "fault-diagnosis", "task.object", "alarm-cluster-17", "task.status", "completed"));
+                observe.metric("task.duration", 0.95, Map.of("task.type", "fault-diagnosis", "task.object", "alarm-cluster-17", "task.status", "completed"));
                 observe.metric("task.count", 1, Map.of("task.type", "fault-diagnosis", "task.object", "alarm-cluster-17", "task.status", "completed"));
                 observe.metric("gen_ai.client.operation.duration", 0.18, Map.of("operation.name", "SendMessage"));
                 try (var server = observe.trace("SendMessage", SignalKind.SERVER, task, client)) {
@@ -208,7 +208,7 @@ public final class ConsumerAllSignals {
                     "gen_ai.agent.name", "consumer-agent", "substep.name", "analyze", "substep.status", "running",
                     "workflow.step.name", stepName, "workflow.step.id", "step-1"), span);
                 agentWork.accept(span);
-                observe.metric("substep.duration", substepDuration, Map.of(
+                observe.metric("substep.duration", substepDuration / 1000.0, Map.of(
                     "substep.status", "success", "gen_ai.agent.name", "consumer-agent"));
                 observe.metric("gen_ai.client.inference.usage.input_tokens", 680, Map.of(
                     "gen_ai.operation.name", "chat", "gen_ai.provider.name", "openai", "gen_ai.token.modality", "text",
@@ -258,7 +258,7 @@ public final class ConsumerAllSignals {
             "extension.name", "authorization-t", "authorization.stage", "execute",
             "authorization.policy.operation.type", "create"),             server -> {
                 observe.metric("authorization.count", 1, Map.of("authorization.stage", "preauthorize", "authorization.policy.operation.type", "create", "authorization.result", "allowed"));
-                observe.metric("authorization.duration", 45.0, Map.of("authorization.stage", "preauthorize", "authorization.policy.operation.type", "create", "authorization.result", "allowed"));
+                observe.metric("authorization.duration", 0.045, Map.of("authorization.stage", "preauthorize", "authorization.policy.operation.type", "create", "authorization.result", "allowed"));
                 observe.metric("authorization.count", 1, Map.of("authorization.stage", "execute", "authorization.policy.operation.type", "create", "authorization.result", "allowed"));
             });
     }

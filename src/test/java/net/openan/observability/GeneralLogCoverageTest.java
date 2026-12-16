@@ -35,7 +35,7 @@ class GeneralLogCoverageTest {
         var logs = InMemoryLogRecordExporter.create();
         try (var sdk = OpenTelemetrySdk.builder().setLoggerProvider(SdkLoggerProvider.builder()
             .addLogRecordProcessor(SimpleLogRecordProcessor.create(logs)).build()).build()) {
-            new Observability(sdk).logRecord(LogSeverity.INFO, "safe", Map.of(
+            new Observability(sdk, new java.util.concurrent.atomic.AtomicBoolean(true), true, true).logRecord(LogSeverity.INFO, "safe", Map.of(
                 "authorization", "Bearer synthetic-auth", "api_key", "synthetic-key",
                 "db.password", "synthetic-pass", "message", "token=synthetic-token"));
             var attrs = logs.getFinishedLogRecordItems().get(0).getAttributes().toString();
@@ -43,6 +43,27 @@ class GeneralLogCoverageTest {
             assertFalse(attrs.contains("synthetic-key"));
             assertFalse(attrs.contains("synthetic-pass"));
             assertFalse(attrs.contains("synthetic-token"));
+        }
+    }
+    @Test void redactionIsDisabledByDefaultAndCanBeEnabled() {
+        var logs = InMemoryLogRecordExporter.create();
+        try (var sdk = OpenTelemetrySdk.builder().setLoggerProvider(SdkLoggerProvider.builder()
+            .addLogRecordProcessor(SimpleLogRecordProcessor.create(logs)).build()).build()) {
+            for (boolean redact : new boolean[] {false, true}) {
+                var observe = new Observability(sdk, new java.util.concurrent.atomic.AtomicBoolean(true), true, redact);
+                observe.logRecord(LogSeverity.INFO, "password=synthetic-password", Map.of("api_key", "synthetic-key"));
+                observe.log("message", LogSeverity.INFO, "token=synthetic-token",
+                    Map.of("extension.name", "task-t", "task.type", "test"));
+            }
+            var records = logs.getFinishedLogRecordItems();
+            assertTrue(records.get(0).getBodyValue().asString().contains("synthetic-password"));
+            assertEquals("synthetic-key", records.get(0).getAttributes().get(AttributeKey.stringKey("api_key")));
+            assertTrue(records.get(1).getBodyValue().asString().contains("synthetic-token"));
+            assertFalse(records.get(2).getBodyValue().asString().contains("synthetic-password"));
+            assertEquals("[REDACTED]", records.get(2).getAttributes().get(AttributeKey.stringKey("api_key")));
+            assertFalse(records.get(3).getBodyValue().asString().contains("synthetic-token"));
+            assertEquals("false", SdkConfig.builder().build().diagnosticSummary().get("redactSensitiveData"));
+            assertEquals("true", SdkConfig.builder().redactSensitiveData(true).build().diagnosticSummary().get("redactSensitiveData"));
         }
     }
     @Test void rejectionDiagnosticsIdentifyReasonWithoutLeakingInputs() {
@@ -65,6 +86,21 @@ class GeneralLogCoverageTest {
             assertFalse(records.toString().contains("secret"));
             assertFalse(records.toString().contains("private"));
         } finally { logger.removeHandler(handler); }
+    }
+    @Test void assignsEventTimeToStructuredAndGeneralLogs() {
+        var logs = InMemoryLogRecordExporter.create();
+        try (var sdk = OpenTelemetrySdk.builder().setLoggerProvider(SdkLoggerProvider.builder()
+            .addLogRecordProcessor(SimpleLogRecordProcessor.create(logs)).build()).build()) {
+            var observe = new Observability(sdk);
+            long before = Instant.now().toEpochMilli() * 1_000_000;
+            observe.log("agent.lcm", LogSeverity.INFO, "started", Map.of(
+                "gen_ai.agent.name", "agent", "agent.role", "diagnosis", "agent.skills", java.util.List.of("reason"), "agent.state", "online"));
+            observe.logRecord(LogSeverity.INFO, "general", Map.of());
+            long after = Instant.now().toEpochMilli() * 1_000_000 + 999_999;
+            assertEquals(2, logs.getFinishedLogRecordItems().size());
+            logs.getFinishedLogRecordItems().forEach(record ->
+                assertTrue(record.getTimestampEpochNanos() >= before && record.getTimestampEpochNanos() <= after));
+        }
     }
     @Test void exportsUnstructuredApplicationLogWithStandardFields() {
         var logs = InMemoryLogRecordExporter.create();

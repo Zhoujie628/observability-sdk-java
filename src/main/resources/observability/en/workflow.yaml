@@ -24,7 +24,7 @@ metrics:
     description: 'End-to-end duration distribution of a single workflow run, from start to terminal state'
     type: histogram
     value_type: number
-    unit: ms
+    unit: s
     attributes:
       allowed: [workflow.type, workflow.status, workflow.automated]
       required: [workflow.type, workflow.status]
@@ -44,7 +44,7 @@ metrics:
     description: 'Workflow step duration distribution (dimensions: step terminal state × agent)'
     type: histogram
     value_type: number
-    unit: ms
+    unit: s
     attributes:
       allowed: [workflow.step.status, gen_ai.agent.name]
       required: [workflow.step.status, gen_ai.agent.name]

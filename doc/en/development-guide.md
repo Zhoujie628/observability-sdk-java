@@ -61,7 +61,7 @@ var task = Map.of("extension.name", "task-t", "task.type", "diagnosis");
 try (var span = observe.trace("SendMessage", SignalKind.CLIENT, task)) {
     observe.log("message", LogSeverity.INFO,
         "diagnosis completed", task, span);
-    observe.metric("task.duration", 42_000, Map.of("task.type", "diagnosis"));
+    observe.metric("task.duration", 42, Map.of("task.type", "diagnosis"));
     observe.metric("task.count", 1, Map.of("task.type", "diagnosis"));
     span.attributes(Map.of("task.status", "completed"));
     span.ok();
@@ -86,13 +86,13 @@ try (var workflowSpan = observe.trace("workflow", SignalKind.INTERNAL, workflow)
         "workflow.step.id", "step-1",
         "workflow.step.status", "running");
     try (var stepSpan = observe.trace("step.retrieve-alarms", SignalKind.INTERNAL, step)) {
-        observe.metric("step.duration", 75, Map.of(
+        observe.metric("step.duration", 0.075, Map.of(
             "workflow.step.status", "success",
             "gen_ai.agent.name", "diagnosis-agent"));
         stepSpan.attributes(Map.of("workflow.step.status", "success"));
         stepSpan.ok();
     }
-    observe.metric("workflow.duration", 180, Map.of(
+    observe.metric("workflow.duration", 0.18, Map.of(
         "workflow.type", "fault-diagnosis", "workflow.status", "completed",
         "workflow.automated", true));
     workflowSpan.attributes(Map.of("workflow.status", "completed"));
@@ -114,7 +114,7 @@ var substep = Map.of(
     "substep.name", "retrieve-alarms",
     "substep.status", "running");
 try (var span = observe.trace("substep.retrieve-alarms", SignalKind.INTERNAL, substep)) {
-    observe.metric("substep.duration", 50, Map.of(
+    observe.metric("substep.duration", 0.05, Map.of(
         "substep.status", "success", "gen_ai.agent.name", "diagnosis-agent"));
     observe.metric("gen_ai.client.inference.usage.input_tokens", 120, Map.of(
         "gen_ai.operation.name", "chat",
@@ -321,3 +321,6 @@ Pop-Location
 ```
 
 More A2A, A2A-T extension, and cross-process examples are under `examples/src/main/java/net/openan/observability/example/`.
+
+
+Duration metrics use seconds. On upgrade, callers must divide millisecond values by 1000.

@@ -24,7 +24,7 @@ metrics:
     description: '单次工作流从启动到终态的端到端耗时分布'
     type: histogram
     value_type: number
-    unit: ms
+    unit: s
     attributes:
       allowed: [workflow.type, workflow.status, workflow.automated]
       required: [workflow.type, workflow.status]
@@ -44,7 +44,7 @@ metrics:
     description: '工作流步骤执行耗时分布（维度：步骤终态 × Agent）'
     type: histogram
     value_type: number
-    unit: ms
+    unit: s
     attributes:
       allowed: [workflow.step.status, gen_ai.agent.name]
       required: [workflow.step.status, gen_ai.agent.name]

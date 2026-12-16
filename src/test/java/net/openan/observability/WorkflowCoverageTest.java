@@ -69,6 +69,8 @@ class WorkflowCoverageTest {
             assertEquals(2, logs.getFinishedLogRecordItems().size());
             assertEquals("transport", logs.getFinishedLogRecordItems().get(0).getAttributes().get(AttributeKey.stringKey(P + "business.domain")));
             assertEquals(4, metrics.collectAllMetrics().size());
+            metrics.collectAllMetrics().stream().filter(metric -> metric.getName().endsWith(".duration"))
+                .forEach(metric -> assertEquals("s", metric.getUnit()));
         }
     }
 
