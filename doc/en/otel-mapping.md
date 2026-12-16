@@ -19,4 +19,4 @@ At a local Collector debug exporter, this consumer can produce one `SendMessage`
 
 Structured `log()` does not accept an event timestamp; the code explicitly sets `Timestamp = Instant.now()` (export moment) on the LogRecord, and OTel also records ObservedTimestamp. To preserve a source timestamp for a general log, use `logRecord(..., timestamp, ...)`; it applies general-log rules rather than the structured allowlist, and defaults `Timestamp` to `Instant.now()` when the caller passes `null`.
 
-Explicitly propagate context across threads and W3C carriers across processes; see [durable tasks and webhooks](durable-task-context.md) for task storage and callback recovery. The [README](../../README.md) documents optional request/response payload suppression and its scope.
+Explicitly propagate context across threads and W3C carriers across processes; see [durable tasks and webhooks](durable-task-context.md) for task storage and callback recovery.

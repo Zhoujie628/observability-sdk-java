@@ -1,5 +1,7 @@
 # Signal Catalog
 
+
+The catalog describes accepted signal definitions, not a guarantee of automatic collection. Applications and adapters must supply the relevant data; see [integration coverage](integration-coverage.md).
 The SDK's built-in observability signals are grouped into three chapters — Workflow, A2A-T, and Agent — and each chapter is split into Metric, Trace, and Log tables. Signal attributes are broken out into individual rows that give the type, value range, and meaning of each attribute. Business metrics derived from these signals, organized along the Workflow / A2A-T / Agent execution dimensions, together with their sources, are covered separately in the [Business Metrics View](business-metrics-view.md).
 
 ## Signal Count Summary
@@ -38,7 +40,7 @@ Note: all 16 A2A-T Traces are A2A protocol operation spans (aligned with the a2a
 - Each signal's attribute rows list the full whitelist; the SDK rejects a signal and emits a diagnostic log (without business values) when a required attribute is missing, an attribute outside the whitelist is passed, or an attribute type does not match.
 - An empty leading cell (signal / source, etc.) in an attribute row means the row belongs to the signal on the line above.
 - The "Source" column marks where a signal is defined: **gen_ai** = standard signals from the OTel GenAI semantic conventions (`gen_ai.*`); **a2a** = A2A protocol signals (metrics marked `protocol: a2a` in YAML and the 16 A2A protocol operation spans); **openan** = custom signals of this project (`gen_ai.agent.a2at.*` metrics, log events, and spans).
-- The 16 A2A protocol operation spans match the a2a-java implementation: `GetExtendedAgentCard` is recorded by the client only; `SendPushNotification` is recorded by the server only (a server-side outbound push call, Span Kind CLIENT); every other operation is recorded by the client and the server, one span per side. Streaming (`SendStreamingMessage`) and subscription (`SubscribeToTask`) calls produce `-event` / `-end` suffix child spans on both sides when a valid call context is available.
+- These 16 names are accepted SDK protocol span names; actual spans depend on the official instrumentation, SDK adapter and exercised path. The SDK permits CLIENT kind for `GetExtendedAgentCard` and `SendPushNotification`; the latter represents an outbound server push. Stream event and end spans depend on integration and actual lifecycle, and are not guaranteed on both sides or in the same trace.
 - Except for `extension.name` (a YAML-enforced enum), string attributes are only validated for type and non-blankness; the "Value range" column is a recommended vocabulary.
 - API calls use attribute short names; on export they map to the OTel full names declared in YAML (prefixes `gen_ai.agent.a2at.`, `gen_ai.agent.a2a.`, or `gen_ai.`, except `error.type`).
 - Trace span names and Log event names are the final exported names, used verbatim with no OTel name mapping (consistent with A2A protocol spans).
@@ -104,6 +106,14 @@ Note: all 16 A2A-T Traces are A2A protocol operation spans (aligned with the a2a
 
 **Signal profile**: 26 in total — 9 Metrics, 16 Traces, 1 Log; by source: 1 gen_ai, 17 a2a (1 metric + 16 protocol operation spans), 8 openan (custom).
 
+### Collection and attribute boundaries
+
+The definitions below follow the runtime [a2at.yaml](../../src/main/resources/observability/zh/a2at.yaml). Protocol spans and extension business signals have separate integration points. Official A2A instrumentation may create protocol spans and record metrics directly through OpenTelemetry; SDK `enrichA2ASpan` / `borrowA2ASpan` can validate and add application-supplied extension attributes to an existing recording span. Attributes written directly by official instrumentation do not necessarily pass through the SDK allowlist conversion. Application `observe.metric` and `observe.log` calls must actually run; defining YAML alone does not produce business signals. Avoid stacking two span-creating decorators on the same operation.
+
+Attribute scope depends on the signal: `SendMessage` / `SendStreamingMessage` combine common protocol attributes with the selected extension span attributes. `SendStreamingMessage-event`, `SendStreamingMessage-end` and `SendPushNotification` can carry `extension.name`, but do not thereby accept all extension business attributes. The `message` log uses its selected extension log allowlist, and each metric uses its own dimensions without `extension.name`. `negotiation.max_rounds` belongs to the Negotiation-T log allowlist, not the message span allowlist. Apart from the explicit `extension.name` enum, listed business states are conventions; check actual producer values.
+
+The two protocol duration metrics require `operation.name`; the SDK sets `gen_ai.system=a2a` when recording them. Request and response attributes may contain sensitive content; applications should choose what to supply carefully.
+
 ### Metric
 
 | Metric | OTel name | Source | Metric type | Description | Attribute | Attribute type | Value range | Required | Meaning |
@@ -136,7 +146,7 @@ Note: all 16 A2A-T Traces are A2A protocol operation spans (aligned with the a2a
 
 `SendStreamingMessage-event`, `SendStreamingMessage-end`, and `SendPushNotification` may also carry `extension.name` supplied by the caller when the originating extension is known. Other extension-specific business attributes remain limited to message spans.
 
-**Signal profile**: 16 spans in total — all A2A protocol operations (a2a, aligned with the a2a-java source). Among the protocol operations, `GetExtendedAgentCard` is recorded by the client only and `SendPushNotification` by the server only; streaming (`SendStreamingMessage`) and subscription (`SubscribeToTask`) calls produce `-event` / `-end` child spans on both sides. The 4 extension attribute groups in the table (`extension.name` = `task-t`, etc.) are extension forms of `SendMessage` / `SendStreamingMessage`; they are counted within the protocol spans and not separately.
+**Signal profile**: the SDK defines 16 A2A protocol span names. The Kind column describes permitted kinds; actual generation depends on instrumentation. The four extension attribute groups are forms of message spans, not additional spans. Verify event and end parentage and lifecycle for the chosen integration.
 
 | Trace (span name) | Source | Span kind | Description | Attribute | Attribute type | Value range | Required | Meaning |
 |---|---|---|---|---|---|---|---|---|
@@ -148,8 +158,8 @@ Note: all 16 A2A-T Traces are A2A protocol operation spans (aligned with the a2a
 | | | | | `extensions` | string | Extension identifier list | Optional | A2A extensions carried by the request |
 | | | | | `parts.number` | integer | Non-negative integer | Optional | Number of message parts |
 | | | | | `config_id` | string | Config ID | Optional | Push notification config ID |
-| | | | | `request` | string | Redacted content | Optional | Request content |
-| | | | | `response` | string | Redacted content | Optional | Response content |
+| | | | | `request` | string | Request or response content | Optional | Request content |
+| | | | | `response` | string | Request or response content | Optional | Response content |
 | | | | | `error.type` | string | Low-cardinality error code | Optional | Error type |
 | | | | | `gen_ai.provider.name` | string | Provider name (e.g. `openai`) | Optional | Model provider |
 | | | | | `gen_ai.operation.name` | string | E.g. `chat` / `generate_content` | Optional | GenAI operation name |
