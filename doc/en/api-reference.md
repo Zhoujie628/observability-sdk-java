@@ -78,6 +78,7 @@ Create a builder through `SdkConfig.builder()`. Explicit builder values take pre
 |---|---|---|---|
 | `endpoint(String)` | `OTEL_EXPORTER_OTLP_ENDPOINT` | gRPC: `http://localhost:4317`; HTTP/Protobuf: `http://localhost:4318` | Collector base address |
 | `protocol(String)` | `OTEL_EXPORTER_OTLP_PROTOCOL` | `grpc` | `grpc` or `http/protobuf` |
+| — | `OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION` | `explicit_bucket_histogram` | Also accepts `base2_exponential_bucket_histogram`; environment only, set before startup |
 | `serviceName(String)` | `OTEL_SERVICE_NAME` | `unknown_service` | OpenTelemetry `service.name` resource attribute |
 | `metricInterval(Duration)` | `OTEL_METRIC_EXPORT_INTERVAL` | 60 seconds | Periodic metric export interval |
 | `headers(Map<String,String>)` | `OTEL_EXPORTER_OTLP_HEADERS` | none | Replaces all request headers |
@@ -85,8 +86,6 @@ Create a builder through `SdkConfig.builder()`. Explicit builder values take pre
 | `trustedCertificate(Path)` | `OTEL_EXPORTER_OTLP_CERTIFICATE` | system trust store | PEM or DER X.509 CA; requires `https` |
 | `clientCertificate(Path)` + `clientPrivateKey(Path)` | — | none | mutual-TLS client certificate and its PEM private key; requires `https` |
 | `exportTimeout(Duration)` | `OTEL_EXPORTER_OTLP_TIMEOUT` | 10 seconds | Timeout for one OTLP export batch; zero means no exporter deadline |
-| `captureA2aPayloads(boolean)` | — | `true` | `false` omits A2A request/response span attributes and replaces structured message-log bodies; does not protect other content |
-| `redactSensitiveData(boolean)` | — | `false` | `true` redacts bearer tokens, passwords, API keys, Authorization headers, and URL user credentials in string attribute values and log bodies |
 | `enabled(boolean)` | — | `true` | Initial runtime recording state |
 | `spanBatch(BatchConfig)` | — | 2048 / 512 / 5s / 30s | Trace queue size, batch size, delay, and processor timeout |
 | `logBatch(BatchConfig)` | — | 2048 / 512 / 1s / 30s | Log queue size, batch size, delay, and processor timeout |
@@ -223,8 +222,7 @@ Records a structured log. When `span` or `context` is supplied, the log is assoc
 lets the caller provide these values explicitly. The event name is stored in the standard LogRecord EventName field;
 the SDK does not copy it to an `event.name` attribute. When `timestamp` is `null`, the SDK sets the LogRecord timestamp
 to `Instant.now()` at the moment of the call; pass an explicit `Instant` to preserve a source event time. This API does
-not use the structured A2A-T log-name whitelist, but its attributes still pass the SDK's general-log validation and
-sanitization rules. A supplied exception adds its type and sanitized message.
+not use the structured A2A-T log-name whitelist, but its attributes still follow the SDK's general-log validation rules. A supplied exception adds its type and message.
 
 ## `ObservationSpan`
 
@@ -358,9 +356,7 @@ responses or the Task lifecycle.
 
 ### A2A-T LLM token usage
 
-`observability-sdk-a2at-llm` provides `ObservedLlmClient`. Configure the actual provider, operation, modality, agent,
-and requested model, then wrap the application's `LLMClient`. It records non-negative token counts returned in the response. A2A-T may return zeroes when provider usage is missing, so these values cannot be distinguished from reported zeroes. An optional listener exposes the observed counts to the
-application.
+`observability-sdk-a2at-llm` provides `ObservedLlmClient`. It does not record Agent token metrics. The optional `BiConsumer<Long, Long>` listener receives input and output counts only when both are present and non-negative. The caller must associate these counts with the appropriate A2A span and lifecycle. The delegate response is unchanged; provider errors propagate and listener errors are ignored. A2A-T may substitute zero for missing provider usage, so a returned zero is not proof of reported usage. The existing constructor arguments remain required for compatibility.
 
 ### Log4j2 bridge
 

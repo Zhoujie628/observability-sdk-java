@@ -82,6 +82,7 @@ if (!sdk.flush(10, TimeUnit.SECONDS)) {
 |---|---|---|---|
 | `endpoint(String)` | `OTEL_EXPORTER_OTLP_ENDPOINT` | gRPC: `http://localhost:4317`；HTTP/Protobuf: `http://localhost:4318` | Collector 基地址 |
 | `protocol(String)` | `OTEL_EXPORTER_OTLP_PROTOCOL` | `grpc` | 支持 `grpc`、`http/protobuf` |
+| — | `OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION` | `explicit_bucket_histogram` | 也支持 `base2_exponential_bucket_histogram`；仅通过环境变量配置，启动前设置 |
 | `serviceName(String)` | `OTEL_SERVICE_NAME` | `unknown_service` | 写入 OpenTelemetry `service.name` 资源属性 |
 | `metricInterval(Duration)` | `OTEL_METRIC_EXPORT_INTERVAL` | 60 秒 | 周期性指标导出间隔 |
 | `headers(Map<String,String>)` | `OTEL_EXPORTER_OTLP_HEADERS` | 无 | 覆盖全部请求头 |
@@ -89,8 +90,6 @@ if (!sdk.flush(10, TimeUnit.SECONDS)) {
 | `trustedCertificate(Path)` | `OTEL_EXPORTER_OTLP_CERTIFICATE` | 系统信任库 | PEM 或 DER 格式的 X.509 CA；只可配合 `https` |
 | `clientCertificate(Path)` + `clientPrivateKey(Path)` | — | 无 | mTLS 客户端证书与配对 PEM 私钥；只可配合 `https` |
 | `exportTimeout(Duration)` | `OTEL_EXPORTER_OTLP_TIMEOUT` | 10 秒 | 单个 OTLP 批次导出超时；零表示不设导出时限 |
-| `captureA2aPayloads(boolean)` | — | `true` | 为 `false` 时省略 A2A request/response Span 属性并替换结构化消息日志正文；不保护其他内容 |
-| `redactSensitiveData(boolean)` | — | `false` | 为 `true` 时对字符串属性值和日志正文执行脱敏：遮蔽 bearer token、密码、API key、Authorization 头与 URL 中的用户凭据 |
 | `enabled(boolean)` | — | `true` | 初始运行时采集状态 |
 | `spanBatch(BatchConfig)` | — | 2048 / 512 / 5s / 30s | Trace 队列、批大小、延迟和处理器超时 |
 | `logBatch(BatchConfig)` | — | 2048 / 512 / 1s / 30s | Log 队列、批大小、延迟和处理器超时 |
@@ -231,7 +230,7 @@ observe.log("agent.lcm", LogSeverity.INFO, "agent online", Map.of(
 `logRecord(LogSeverity, String, Map)` 使用当前上下文写入通用 LogRecord。另一个重载
 `logRecord(String eventName, LogSeverity severity, String body, Map attributes, Instant timestamp, Throwable exception, Context context)`
 允许调用方指定事件名、时间、异常和上下文。事件名写入标准 LogRecord EventName 字段，不会复制成
-`event.name` 属性。`timestamp` 为 `null` 时 SDK 使用调用时刻的 `Instant.now()` 作为 LogRecord 时间戳；传入显式 `Instant` 可保留原始事件时间。此 API 不使用 A2A-T 结构化日志名称白名单，但属性仍按通用日志规则校验和脱敏；传入异常时会添加异常类型和清理后的消息。
+`event.name` 属性。`timestamp` 为 `null` 时 SDK 使用调用时刻的 `Instant.now()` 作为 LogRecord 时间戳；传入显式 `Instant` 可保留原始事件时间。此 API 不使用 A2A-T 结构化日志名称白名单，但属性仍按通用日志规则校验；传入异常时会添加异常类型和消息。
 
 ## `ObservationSpan`
 
@@ -347,7 +346,7 @@ A2A Java 1.2 的标准流式方法没有完成阶段。包装器只在这些方�
 
 ### A2A-T LLM Token 用量
 
-`observability-sdk-a2at-llm` 提供 `ObservedLlmClient`。应用按实际调用配置 Provider、Operation、Modality、Agent 和请求模型，再包装自己的 `LLMClient`。记录响应中返回的非负 Token 数；A2A-T 在提供方未返回 Usage 时可能填入零，无法与真实零值区分。可选监听器可将实际用量传回业务代码。
+`observability-sdk-a2at-llm` 提供 `ObservedLlmClient`。它不记录 Agent Token 指标。仅当输入和输出计数都存在且非负时，可选的 `BiConsumer<Long, Long>` 监听器才收到两者；应用负责将用量关联到相应 A2A Span 和生命周期。包装器保留原始响应，向上传播提供方异常，忽略监听器异常。A2A-T 在提供方未返回 Usage 时可能填入零，因此零值不能证明提供方确实报告了用量。现有构造参数为兼容性保留。
 
 ### Log4j2 桥接
 
