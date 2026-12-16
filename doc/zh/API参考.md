@@ -28,6 +28,8 @@ try (var sdk = ObservabilitySdk.start(SdkConfig.builder()
 
 创建 SDK、OTLP Trace/Metrics/Logs 导出器及批处理器。`config` 不能为 `null`。
 
+SDK 启动时设置 OpenTelemetry `service.instance.id` 资源属性，使同一 `service.name` 的多个实例可在后端区分。取值优先级：默认 `Resource` 上已有的 `service.instance.id` → `OTEL_RESOURCE_ATTRIBUTES` 环境变量中的 `service.instance.id=...`（URL 解码，保留 `+`）→ 随机 UUID。空值、解码失败或超过 200 字符的值回退为 UUID。该值在 SDK 启动时固定，`updateExporters` 不会更改。
+
 ```java
 ObservabilitySdk sdk = ObservabilitySdk.start(SdkConfig.builder().build());
 ```
@@ -88,6 +90,7 @@ if (!sdk.flush(10, TimeUnit.SECONDS)) {
 | `clientCertificate(Path)` + `clientPrivateKey(Path)` | — | 无 | mTLS 客户端证书与配对 PEM 私钥；只可配合 `https` |
 | `exportTimeout(Duration)` | `OTEL_EXPORTER_OTLP_TIMEOUT` | 10 秒 | 单个 OTLP 批次导出超时；零表示不设导出时限 |
 | `captureA2aPayloads(boolean)` | — | `true` | 为 `false` 时省略 A2A request/response Span 属性并替换结构化消息日志正文；不保护其他内容 |
+| `redactSensitiveData(boolean)` | — | `false` | 为 `true` 时对字符串属性值和日志正文执行脱敏：遮蔽 bearer token、密码、API key、Authorization 头与 URL 中的用户凭据 |
 | `enabled(boolean)` | — | `true` | 初始运行时采集状态 |
 | `spanBatch(BatchConfig)` | — | 2048 / 512 / 5s / 30s | Trace 队列、批大小、延迟和处理器超时 |
 | `logBatch(BatchConfig)` | — | 2048 / 512 / 1s / 30s | Log 队列、批大小、延迟和处理器超时 |
@@ -228,7 +231,7 @@ observe.log("agent.lcm", LogSeverity.INFO, "agent completed", Map.of(
 `logRecord(LogSeverity, String, Map)` 使用当前上下文写入通用 LogRecord。另一个重载
 `logRecord(String eventName, LogSeverity severity, String body, Map attributes, Instant timestamp, Throwable exception, Context context)`
 允许调用方指定事件名、时间、异常和上下文。事件名写入标准 LogRecord EventName 字段，不会复制成
-`event.name` 属性。此 API 不使用 A2A-T 结构化日志名称白名单，但属性仍按通用日志规则校验和脱敏；传入异常时会添加异常类型和清理后的消息。
+`event.name` 属性。`timestamp` 为 `null` 时 SDK 使用调用时刻的 `Instant.now()` 作为 LogRecord 时间戳；传入显式 `Instant` 可保留原始事件时间。此 API 不使用 A2A-T 结构化日志名称白名单，但属性仍按通用日志规则校验和脱敏；传入异常时会添加异常类型和清理后的消息。
 
 ## `ObservationSpan`
 
@@ -295,6 +298,28 @@ try (var scope = TraceContextPropagation.extractToCurrent(headers, getter);
 `wrap(Executor)` 会在每次提交任务时捕获当前上下文。任务或回调返回后，这些包装器都会恢复工作线程之前的上下文。
 
 跨进程任务需要将捕获到的上下文注入应用自有载体，并与任务标识一起持久化。存储、授权、过期清理及将载体匹配到正确任务由应用负责。SDK 不提供持久任务存储，也无法把缺少对应 W3C 上下文的 Webhook 自动关联到旧 Trace。`extract` 返回上下文但不设为当前上下文；`extractToCurrent` 返回的 `Scope` 应在入站操作结束后关闭。
+
+## A2A Span 适配与底层访问
+
+### `enrichA2ASpan(Span, String, Map)`
+
+将已有 OpenTelemetry Span 按 A2A 协议属性规则补全属性（`gen_ai.agent.a2a.operation.name` 等），返回是否成功。A2A 集成模块内部使用，应用代码一般不需直接调用。
+
+### `borrowA2ASpan(Span, String, Map)`
+
+与 `enrichA2ASpan` 类似，但返回 `ObservationSpan` 句柄，调用方可继续操作（设置状态、结束）。返回 `null` 时表示 SDK 已禁用、Span 为 `null` 或非 recording、名称非 A2A Span 名称或属性校验失败——调用方需判空。**关闭返回的句柄不会结束底层 Span**，Span 生命周期由其持有者控制；持有者结束后通过句柄写入的属性不会导出。用于 A2A 集成模块将外部 Span 纳入 SDK 管理范围。
+
+### `openTelemetry()`
+
+返回 SDK 内部 `OpenTelemetry` 实例，供高级场景直接使用 OTel API（如自定义 SpanProcessor 或导出器）。
+
+### `isEnabled()`
+
+返回 `Observability` 当前是否启用。与 `sdk.setEnabled(boolean)` 控制的是同一个开关，适用于 `ObservabilitySdk` 句柄不在调用方作用域时的便捷查询。
+
+### `A2AStreamCancellation.makeCurrent()` / `makeCurrent(String extension)`
+
+`ObservabilitySdk.start()` 自动注册 `A2AStreamCancellation` 为 `SpanProcessor`。在 `try (var scope = A2AStreamCancellation.makeCurrent())` 代码块内，A2A 服务端创建的 `SendStreamingMessage-end` SERVER Span 会被标记 `a2a.stream.cancelled=true` 和 `gen_ai.agent.a2a.operation.name=SendStreamingMessage`。`makeCurrent(String extension)` 重载在扩展名为已知 A2A-T 扩展（`task-t` / `negotiation-t` / `notification-t` / `authorization-t`）时额外设置 `gen_ai.agent.a2at.extension.name`；未知扩展名静默忽略。该标记仅影响 SERVER `SendStreamingMessage-end` Span，不影响其他 Span。A2A 服务端集成在官方 cancel 方法前后调用；应用代码通常不需要直接调用。
 
 ## 可选集成模块
 

@@ -324,3 +324,5 @@ More A2A, A2A-T extension, and cross-process examples are under `examples/src/ma
 
 
 Duration metrics use seconds. On upgrade, callers must divide millisecond values by 1000.
+
+The SDK registers fixed histogram bucket boundaries (seconds) for all 7 duration histograms by default: `0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0, 300.0, 600.0, 1800.0, 3600.0`, covering `task.duration`, `authorization.duration`, `workflow.duration`, `step.duration`, `substep.duration`, and the two A2A duration metrics (`gen_ai.client.operation.duration` and `gen_ai.agent.a2a.streaming.duration`). Set the environment variable `OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION=base2_exponential_bucket_histogram` to switch to adaptive exponential bucket aggregation instead of fixed boundaries.

@@ -203,6 +203,8 @@ try (var scope = TraceContextPropagation.extractToCurrent(requestHeaders, header
 
 `SdkConfig.builder().captureA2aPayloads(false)` 会在校验原始输入后省略 A2A Span 的 `request`、`response` 属性，并将结构化 `message` 日志正文替换为 `[REDACTED]`。为兼容现有使用，默认值为 `true`。该设置不处理其他属性、通用日志、异常消息或其他 SDK 产生的数据。请在启动前配置；更改时需新建 SDK 实例。
 
+`SdkConfig.builder().redactSensitiveData(true)` 对字符串属性值和日志正文执行脱敏：遮蔽 bearer token、密码、API key、Authorization 头与 URL 中的用户凭据。默认值为 `false`。请在启动前配置；更改时需新建 SDK 实例。
+
 ## OTLP 配置
 
 | Builder 方法 | 环境变量 | 默认值 |

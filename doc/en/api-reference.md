@@ -28,6 +28,8 @@ try (var sdk = ObservabilitySdk.start(SdkConfig.builder()
 
 Creates the SDK, OTLP trace/metric/log exporters, and batch processors. `config` must not be `null`.
 
+On start, the SDK sets the OpenTelemetry `service.instance.id` resource attribute so multiple instances of the same `service.name` can be distinguished in the backend. The value is taken, in order, from an existing `service.instance.id` on the default `Resource`, the `OTEL_RESOURCE_ATTRIBUTES` environment variable (`service.instance.id=...`; URL-decoded, `+` preserved), or a randomly generated UUID. Blank values, decode failures, and values longer than 200 characters fall back to a fresh UUID. The value is fixed at startup and cannot be changed by `updateExporters`.
+
 ### `observe()`
 
 Returns the `Observability` API. Repeated calls on one SDK instance return the same object.
@@ -84,6 +86,7 @@ Create a builder through `SdkConfig.builder()`. Explicit builder values take pre
 | `clientCertificate(Path)` + `clientPrivateKey(Path)` | — | none | mutual-TLS client certificate and its PEM private key; requires `https` |
 | `exportTimeout(Duration)` | `OTEL_EXPORTER_OTLP_TIMEOUT` | 10 seconds | Timeout for one OTLP export batch; zero means no exporter deadline |
 | `captureA2aPayloads(boolean)` | — | `true` | `false` omits A2A request/response span attributes and replaces structured message-log bodies; does not protect other content |
+| `redactSensitiveData(boolean)` | — | `false` | `true` redacts bearer tokens, passwords, API keys, Authorization headers, and URL user credentials in string attribute values and log bodies |
 | `enabled(boolean)` | — | `true` | Initial runtime recording state |
 | `spanBatch(BatchConfig)` | — | 2048 / 512 / 5s / 30s | Trace queue size, batch size, delay, and processor timeout |
 | `logBatch(BatchConfig)` | — | 2048 / 512 / 1s / 30s | Log queue size, batch size, delay, and processor timeout |
@@ -218,9 +221,10 @@ Records a structured log. When `span` or `context` is supplied, the log is assoc
 `logRecord(LogSeverity, String, Map)` emits a general OpenTelemetry LogRecord with the current context. The overload
 `logRecord(String eventName, LogSeverity severity, String body, Map attributes, Instant timestamp, Throwable exception, Context context)`
 lets the caller provide these values explicitly. The event name is stored in the standard LogRecord EventName field;
-the SDK does not copy it to an `event.name` attribute. This API does not use the structured A2A-T log-name whitelist,
-but its attributes still pass the SDK's general-log validation and sanitization rules. A supplied exception adds its
-type and sanitized message.
+the SDK does not copy it to an `event.name` attribute. When `timestamp` is `null`, the SDK sets the LogRecord timestamp
+to `Instant.now()` at the moment of the call; pass an explicit `Instant` to preserve a source event time. This API does
+not use the structured A2A-T log-name whitelist, but its attributes still pass the SDK's general-log validation and
+sanitization rules. A supplied exception adds its type and sanitized message.
 
 ## `ObservationSpan`
 
@@ -292,6 +296,28 @@ that carrier with the task identifier. The application is responsible for storag
 the carrier to the correct task. The SDK does not provide durable task storage or attach a Webhook that arrives without
 the matching W3C context. `extract` returns a context without making it current; `extractToCurrent` returns a `Scope`
 that must be closed after the inbound operation.
+
+## A2A span adaptation and low-level access
+
+### `enrichA2ASpan(Span, String, Map)`
+
+Populates A2A protocol attributes (`gen_ai.agent.a2a.operation.name`, etc.) on an existing OpenTelemetry Span. Returns `true` when conversion and attribute write succeeded; unconfigured attributes are discarded. Returns `false` when the SDK is disabled, the span is `null` or not recording, the name is not an A2A span name, or the attributes fail validation. Used internally by the A2A integration modules; application code rarely needs to call it directly.
+
+### `borrowA2ASpan(Span, String, Map)`
+
+Similar to `enrichA2ASpan` but returns an `ObservationSpan` handle so the caller can continue operating on it (set status, end). Returns `null` when the SDK is disabled, the span is `null` or not recording, the name is not an A2A span name, or the attributes fail validation — callers must null-check. The returned handle is *borrowed*: closing it (or calling `end()`) does **not** end the underlying span; the span's owner is responsible for ending it. Attributes written through the handle after the owner has ended the span cannot be exported. Used by A2A integration modules to bring an external Span under SDK management.
+
+### `openTelemetry()`
+
+Returns the SDK's internal `OpenTelemetry` instance for advanced use cases that require direct OTel API access (e.g., custom SpanProcessor or exporter).
+
+### `isEnabled()`
+
+Returns whether the `Observability` facade is currently enabled. It is the same `enabled` switch that `sdk.setEnabled(boolean)` controls; convenient when the `ObservabilitySdk` handle is not in scope at the call site.
+
+### `A2AStreamCancellation.makeCurrent()` / `makeCurrent(String extension)`
+
+`ObservabilitySdk.start()` automatically registers `A2AStreamCancellation` as a `SpanProcessor`. Inside a `try (var scope = A2AStreamCancellation.makeCurrent())` block, a `SendStreamingMessage-end` SERVER span created by the official A2A server is marked with `a2a.stream.cancelled=true` and `gen_ai.agent.a2a.operation.name=SendStreamingMessage`. The `makeCurrent(String extension)` overload additionally sets `gen_ai.agent.a2at.extension.name` when the supplied extension name matches a known A2A-T extension (`task-t`, `negotiation-t`, `notification-t`, `authorization-t`); unknown extensions are silently ignored. The flag only affects SERVER `SendStreamingMessage-end` spans; other spans are untouched. A2A server integrations call this around the official cancel method; application code does not normally call it.
 
 ## Optional integration modules
 

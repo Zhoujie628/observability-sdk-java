@@ -17,6 +17,6 @@ Passing a Span to a metric permits OTel to associate a sampled trace as an Exemp
 
 At a local Collector debug exporter, this consumer can produce one `SendMessage` Span, one `message` log sharing its trace and span IDs, `task.duration` count=1 / sum=42 s and `task.count` increment 1. Exported metrics are aggregation snapshots; periodic export or shutdown can emit the same cumulative value again, so do not sum export batches blindly.
 
-Structured `log()` does not accept an event timestamp and the current code does not explicitly set LogRecord Timestamp; OTel records ObservedTimestamp. Collector debug output can display an unset Timestamp as the Unix epoch, which does not mean the event occurred in 1970. To preserve a source timestamp for a general log, use `logRecord(..., timestamp, ...)`; it applies general-log rules rather than the structured allowlist.
+Structured `log()` does not accept an event timestamp; the code explicitly sets `Timestamp = Instant.now()` (export moment) on the LogRecord, and OTel also records ObservedTimestamp. To preserve a source timestamp for a general log, use `logRecord(..., timestamp, ...)`; it applies general-log rules rather than the structured allowlist, and defaults `Timestamp` to `Instant.now()` when the caller passes `null`.
 
 Explicitly propagate context across threads and W3C carriers across processes; see [durable tasks and webhooks](durable-task-context.md) for task storage and callback recovery. The [README](../../README.md) documents optional request/response payload suppression and its scope.
