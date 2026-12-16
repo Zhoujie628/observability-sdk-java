@@ -14,6 +14,16 @@ Check the actual commit or published artifact used by the application. Core and 
 
 Trace and log batches use in-process queues; metrics aggregate and export periodically. Abrupt termination, a full queue or an unreachable Collector can cause loss. The SDK has no durable queue, and flush cannot recover already lost records.
 
+## Common symptoms
+
+| Symptom | Check first | Next step |
+|---|---|---|
+| All three signals missing | `runtimeStatus()`, Collector address and protocol, network and receiver | Verify reception with a Collector debug exporter, then inspect downstream export |
+| Trace present, metric missing | Whether the application calls `metric`, the signal name and dimensions, the export interval or flush | Inspect SDK rejection diagnostics and Collector output, then backend series names and time range |
+| Metric present, trace missing | Span creation and closure, SDK rejection, batch completion | Compare application and Collector logs; inspect exporter failure counts and connectivity |
+| Log not correlated to trace | Whether the right span was current or explicitly passed when logging | Propagate context across threads; inspect actual W3C headers across processes |
+| Signal present, attribute missing | Whether the real caller or hook supplied it and the signal allows it | Check when it is supplied, especially whether an async callback ran before the span ended |
+
 ## Metric values and queries
 
 Pass duration samples in seconds. Histogram count, sum and buckets are aggregates, not individual calls. Fixed buckets are the default; set `OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION=base2_exponential_bucket_histogram` before startup for exponential buckets. Different aggregation types or incompatible buckets cannot simply be merged; check Collector translation and backend support. Verify actual metric names, attributes, temporality and units before querying. Do not add successive cumulative snapshots as independent measurements.

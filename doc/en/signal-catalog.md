@@ -1,8 +1,12 @@
 # Signal Catalog
 
 
-The catalog describes accepted signal definitions, not a guarantee of automatic collection. Applications and adapters must supply the relevant data; see [integration coverage](integration-coverage.md).
+Use this catalog to select signal names and check each signal’s allowed and required attributes, types and units. For SDK initialization and Collector endpoints, see the [development guide](development-guide.md) and [configuration guide](configuration.md). The catalog describes accepted signal definitions, not a guarantee of automatic collection. Applications and adapters must supply the relevant data; see [integration coverage](integration-coverage.md).
 The SDK's built-in observability signals are grouped into three chapters — Workflow, A2A-T, and Agent — and each chapter is split into Metric, Trace, and Log tables. Signal attributes are broken out into individual rows that give the type, value range, and meaning of each attribute. Business metrics derived from these signals, organized along the Workflow / A2A-T / Agent execution dimensions, together with their sources, are covered separately in the [Business Metrics View](business-metrics-view.md).
+
+## How to use this catalog
+
+Choose signals for the real business event. For example, at Task-T completion choose `task.count` and `task.duration`, and choose `SendMessage` if tracing the call. In that signal's table, check **required** rows and allowed attributes; do not reuse span, metric and log attributes interchangeably. The metric row gives value type and unit; attribute rows give attribute types. Blank signal cells continue the preceding signal. The application invokes the relevant APIs when events happen; a span alone does not automatically produce matching counts and durations. See the [development guide](development-guide.md#31-a2a--a2a-t).
 
 ## Signal Count Summary
 
@@ -41,7 +45,7 @@ Note: all 16 A2A-T Traces are A2A protocol operation spans (aligned with the a2a
 - An empty leading cell (signal / source, etc.) in an attribute row means the row belongs to the signal on the line above.
 - The "Source" column marks where a signal is defined: **gen_ai** = standard signals from the OTel GenAI semantic conventions (`gen_ai.*`); **a2a** = A2A protocol signals (metrics marked `protocol: a2a` in YAML and the 16 A2A protocol operation spans); **openan** = custom signals of this project (`gen_ai.agent.a2at.*` metrics, log events, and spans).
 - These 16 names are accepted SDK protocol span names; actual spans depend on the official instrumentation, SDK adapter and exercised path. The SDK permits CLIENT kind for `GetExtendedAgentCard` and `SendPushNotification`; the latter represents an outbound server push. Stream event and end spans depend on integration and actual lifecycle, and are not guaranteed on both sides or in the same trace.
-- Except for `extension.name` (a YAML-enforced enum), string attributes are only validated for type and non-blankness; the "Value range" column is a recommended vocabulary.
+- Except for `extension.name` (a YAML-enforced enum) and a few special rules, business string values are conventions; required strings must be nonblank, the "Value range" column is a recommended vocabulary.
 - API calls use attribute short names; on export they map to the OTel full names declared in YAML (prefixes `gen_ai.agent.a2at.`, `gen_ai.agent.a2a.`, or `gen_ai.`, except `error.type`).
 - Trace span names and Log event names are the final exported names, used verbatim with no OTel name mapping (consistent with A2A protocol spans).
 - `workflow.step.status` / `substep.status` are terminal states `success` / `failed` in **metric dimensions**; in **Trace / Log** they carry the runtime state (`active`, `running`) while the step / substep is in progress, and the application updates them to the same terminal state `success` / `failed` at the end so the outcome can be determined from the Trace. A Span whose terminal state was never updated keeps its runtime value.

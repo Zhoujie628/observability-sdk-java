@@ -42,6 +42,13 @@ try (var parentScope = parent.makeCurrent();
 
 `claimNotification` is illustrative: host idempotency must be designed with business updates, retries, locking and transactions. The SDK does not promise exactly-once processing. Decide whether a webhook should use a parent span or a new trace with a link based on actual causality and lifecycle. This example uses a parent-child relationship; using an ended span as a remote parent must also fit the application's trace conventions.
 
+## Before integration
+
+- Capture while the task span is current via `makeCurrent()`; persist `traceparent` and optional `tracestate`, not an `ObservationSpan` object.
+- Authenticate a callback and find the correct task before loading its headers. The example uses `Context.root()` when no valid carrier exists to avoid inheriting another request's thread context.
+- For in-process asynchronous work, start with [thread propagation in the API reference](api-reference.md#asynchronous-propagation); durable storage is needed when recovery crosses process boundaries or restarts.
+- Compare task and callback trace IDs and parent span IDs; separately test missing, invalid and wrong-task carriers and duplicate callbacks.
+
 ## Verification boundary
 
 `TaskTraceContextTest.restoresParentAcrossIndependentJvmProcesses` uses two independent JVMs and a temporary file to check recovery after the first process exits, matching trace / parent span IDs, task mismatch and invalid carrier isolation. It uses an in-memory exporter and synthetic tasks; it does not validate a real database, webhook authentication, task replay, expiration or idempotency. For a real host test multiple tasks in one trace, concurrent duplicate callbacks, wrong identity, expiry and process restart, then inspect parentage at the Collector.
