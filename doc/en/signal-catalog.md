@@ -258,7 +258,7 @@ Note: all 16 A2A-T Traces are A2A protocol operation spans (aligned with the a2a
 | `agent.lcm` | openan | Agent lifecycle event log | `gen_ai.agent.name` | string | Agent name (low cardinality) | Required | Agent name |
 | | | | `agent.role` | string | Agent role | Optional | Agent role |
 | | | | `agent.skills` | string[] | String list (non-empty elements) | Optional | Agent skill list |
-| | | | `agent.state` | string | E.g. `running` / `completed` | Required | Agent lifecycle state |
+| | | | `agent.state` | string | `online` / `offline` | Required | Agent lifecycle state: `online` when the agent is up and serving, `offline` when it is down |
 | `substep` | openan | Agent substep event log | `gen_ai.agent.name` | string | Agent name (low cardinality) | Required | Agent name |
 | | | | `substep.name` | string | Substep name | Required | Substep name |
 | | | | `substep.status` | string | Runtime state (`active` / `running`); updated to the terminal state `success` / `failed` at the end | Required | Substep execution state; the terminal state is written at the end to determine the substep outcome |

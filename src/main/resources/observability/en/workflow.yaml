@@ -70,7 +70,7 @@ traces:
   step:
     name_prefix: step.
     source: openan
-    description: 'Workflow step span; the name is the prefix gen_ai.agent.a2at.step. plus the step name'
+    description: 'Workflow step span; the name is step. plus the step name'
     attributes:
       allowed: [workflow.step.name, workflow.step.id, workflow.step.status, workflow.step.owner_agent, workflow.step.automated]
       required: [workflow.step.name, workflow.step.id, workflow.step.status]

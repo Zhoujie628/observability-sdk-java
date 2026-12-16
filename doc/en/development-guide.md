@@ -72,7 +72,7 @@ When message handling ends, write the terminal state to the Span with `span.attr
 
 ### 3.2 Workflow
 
-The workflow trace name is `workflow` and requires `workflow.id`, `workflow.type`, and `workflow.status`. A step trace uses `gen_ai.agent.a2at.step.<step-name>` and requires the step name, ID, and status.
+The workflow trace name is `workflow` and requires `workflow.id`, `workflow.type`, and `workflow.status`. A step trace uses `step.<step-name>` and requires the step name, ID, and status.
 
 ```java
 var workflow = Map.of(
@@ -122,10 +122,10 @@ try (var span = observe.trace("substep.retrieve-alarms", SignalKind.INTERNAL, su
         "gen_ai.token.modality", "text",
         "gen_ai.agent.name", "diagnosis-agent",
         "gen_ai.request.model", "model-1"));
-    observe.log("agent.lcm", LogSeverity.INFO, "agent completed", Map.of(
+    observe.log("agent.lcm", LogSeverity.INFO, "agent online", Map.of(
         "gen_ai.agent.name", "diagnosis-agent",
         "agent.skills", List.of("alarm-search"),
-        "agent.state", "completed"), span);
+        "agent.state", "online"), span);
     span.attributes(Map.of("substep.status", "success"));
     span.ok();
 }
