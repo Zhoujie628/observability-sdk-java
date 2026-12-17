@@ -49,13 +49,15 @@ Compared with 0.0.1-rc.1.
 
 ### Release checks
 
-- CI builds the SDK, runs the test suite, installs the artifact locally, runs the two adapter
-  builds, and runs the independent consumer through an OTLP Collector.
-- The `Release verification` workflow creates and verifies signed Maven artifacts without calling
-  `deploy`.
-- The `Release to Maven Central` workflow remains tag-gated and is the only workflow that calls
-  `deploy`. The root POM aggregates the core and both adapters, and the workflow publishes all three
-  modules in the reactor.
+- CI builds all three modules in one reactor, runs the test suite, installs artifacts locally, and
+  runs the independent consumer through an OTLP Collector.
+- The `Release verification` workflow runs `deploy` with uploads disabled
+  (`central.skipUpload=true`), verifies signatures for the parent POM and all modules, and checks
+  the local Central bundle entries and adapter core-dependency versions. It does not create a tag
+  or publish a release.
+- The `Release to Maven Central` workflow remains tag-gated and is the only workflow that uploads
+  or publishes artifacts. The root POM aggregates the core and both adapters, and the workflow
+  publishes all three modules in the reactor.
 
 ### Known limits
 
