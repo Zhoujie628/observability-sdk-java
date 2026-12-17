@@ -251,6 +251,7 @@ Optional integrations are separate modules in the same Maven reactor and are not
 - [API reference: asynchronous context propagation](doc/en/api-reference.md#asynchronous-propagation)
 - [Durable tasks and webhooks](doc/en/durable-task-context.md)
 - [Operations and troubleshooting](doc/en/operations.md)
+- [Official A2A OpenTelemetry integration](doc/en/official-a2a-integration.md)
 - [Documentation index](doc/en/README.md)
 
 ## Examples and verification

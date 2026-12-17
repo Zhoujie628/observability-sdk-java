@@ -230,6 +230,7 @@ HTTP/Protobuf 填写 Collector 基地址，SDK 自动追加 `/v1/traces`、`/v1/
 - [API 参考：异步上下文传播](doc/zh/API参考.md#异步上下文传播)
 - [长周期任务与 Webhook](doc/zh/长周期任务与Webhook.md)
 - [运维排障](doc/zh/运维排障.md)
+- [官方 A2A 可观测接入](doc/zh/官方A2A可观测接入.md)
 - [文档索引](doc/zh/README.md)
 
 ## 示例与验证
