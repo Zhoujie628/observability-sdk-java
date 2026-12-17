@@ -4,16 +4,6 @@ English | [简体中文](README.zh-CN.md)
 
 A Java observability SDK for OpenAN applications. Instrument A2A-T collaboration, workflow orchestration, and agent execution through one API. The SDK converts traces, metrics, and logs to OpenTelemetry data and exports them to an OpenTelemetry Collector over OTLP.
 
-Use `TraceContextPropagation.capture()` and `wrap(context, task)` for asynchronous work, or wrap an `Executor` to capture context at submission. For callbacks or long-running tasks, inject the captured context into a carrier and persist or transmit the W3C headers with the task; the receiving process can call `extract(carrier, getter)` and make the result current. The application remains responsible for securely associating that carrier with the task and for propagating it through its transport. A webhook with no matching context cannot be automatically attached to an earlier trace.
-
-For a durable task, `TaskTraceContext.capture(Context.current())` returns an optional validated carrier. Store its `headers()` alongside the task, then restore it with `TaskTraceContext.fromHeaders(storedHeaders)` after loading the same authenticated task. The carrier contains only W3C `traceparent` and, when present, `tracestate`; it does not serialize baggage or credentials. Apply the host's access controls and retention policy to both fields, as vendor tracestate values may contain sensitive information. An invalid or missing carrier returns empty and never inherits an unrelated worker context. This API does not provide storage, expiration, task authorization, replay, workflow recovery or exactly-once delivery; those remain responsibilities of the task framework.
-
-Rejected structured signals and general logs produce a local diagnostic warning containing a fixed `reason` code. The SDK does not include caller-supplied names, attribute values, bodies or exception messages in these warnings. `logRecord` remains a general OpenTelemetry log API: its attributes follow the general-log value rules rather than the structured signal whitelist. These diagnostics do not themselves guarantee that a log exporter is operational.
-
-Exception events contain the exception type and message; stack traces are not exported through `ObservationSpan.error`. Recorded values may contain sensitive content, so callers should avoid passing it.
-
-Trace and log batch queues are in memory. An exporter retry, flush, or a persistent queue in a downstream Collector does not guarantee delivery while the Collector itself is unreachable or across an application restart. The SDK does not currently implement a durable local queue or replay; deployments requiring that guarantee need a separately designed and tested local durable forwarding path.
-
 ```text
 Application code ──> Observability SDK ──> OpenTelemetry SDK ──OTLP──> Collector
                               │
@@ -21,9 +11,6 @@ Application code ──> Observability SDK ──> OpenTelemetry SDK ──OTLP�
                               ├── Workflow
                               └── Agent / Substep
 ```
-
-`sdk.exportFailureCounts()` returns a local immutable snapshot of failed export batches for trace, metric, and log. Counts persist across flushes and exporter updates and reset with the SDK instance. They exclude queue drops, rejected inputs, and failures before exporter invocation; they do not prove backend storage.
-
 
 ## Supported signals
 
@@ -258,6 +245,13 @@ Optional integrations are separate modules in the same Maven reactor and are not
 
 - [`observability-sdk-a2a-java`](observability-sdk-a2a-java/) wraps A2A Java 1.2 client transports and server request handlers. It collects synchronous protocol calls and propagates W3C context. Server headers must be supplied by the host framework. The standard client streaming API has no completion callback, so it only propagates context; the overload that accepts the real transport completion stage records the full stream. Server stream spans end with the publisher; unary server spans measure handler invocation, not task completion.
 - [`observability-sdk-log4j2`](observability-sdk-log4j2/) forwards events with a configured Marker. `create` validates structured signal attributes and prefers valid MDC IDs; `createGeneral` accepts ordinary MDC fields and prefers a valid current context.
+
+## Documentation
+
+- [API reference: asynchronous context propagation](doc/en/api-reference.md#asynchronous-propagation)
+- [Durable tasks and webhooks](doc/en/durable-task-context.md)
+- [Operations and troubleshooting](doc/en/operations.md)
+- [Documentation index](doc/en/README.md)
 
 ## Examples and verification
 

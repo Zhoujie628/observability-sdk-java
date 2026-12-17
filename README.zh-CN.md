@@ -4,14 +4,6 @@
 
 面向 OpenAN 应用的 Java 观测 SDK。应用在 A2A-T 协作、Workflow 编排和 Agent 执行处调用统一 API；SDK 将 Trace、Metric、Log 转换为 OpenTelemetry 数据并通过 OTLP 发送到 OpenTelemetry Collector。
 
-异步任务可用 `TraceContextPropagation.capture()` 和 `wrap(context, task)` 传播当前上下文，也可包装 Executor，在任务提交时捕获上下文。跨进程或长周期任务需要由应用把 W3C 请求头与任务标识一起保存、传递和恢复；SDK 不负责任务存储、Webhook 身份认证或业务任务匹配。Webhook 没有对应上下文时，SDK 无法自动把它接回早先的 Trace。
-
-对于长周期任务，`TaskTraceContext.capture(Context.current())` 返回可选的有效载体。把 `headers()` 与任务一起保存，并在恢复同一个已认证任务后用 `TaskTraceContext.fromHeaders(storedHeaders)` 恢复；载体只包含 W3C `traceparent` 和（存在时的）`tracestate`，不序列化 baggage 或凭据。宿主应对这两个字段应用访问控制与保留策略，因为厂商的 tracestate 可能包含敏感信息。无效或缺失的载体返回空，不会继承无关的工作线程上下文。该 API 不提供存储、过期、任务授权、重放、流程恢复或恰好一次投递；这些仍由任务框架负责。
-
-结构化信号和通用日志被拒绝时，SDK 会输出固定原因码，不包含调用方提供的信号名、属性值、正文或异常消息。`logRecord` 是通用 OpenTelemetry 日志接口，属性按通用日志规则处理，不使用结构化信号白名单。异常事件包含异常类型和消息；`ObservationSpan.error` 不导出堆栈。记录的内容可能包含敏感信息，调用方应避免传入此类信息。
-
-Trace 和 Log 的批处理队列位于内存中。导出重试、`flush()` 或 Collector 下游的持久队列不能保证 Collector 不可达期间或应用重启后的数据送达；SDK 目前没有本地持久队列或重放。
-
 ```text
 业务代码 ──> Observability SDK ──> OpenTelemetry SDK ──OTLP──> Collector
                 │
@@ -35,8 +27,6 @@ Trace 和 Log 的批处理队列位于内存中。导出重试、`flush()` 或 C
 其中 `extension.name` 是 A2A-T 的分支字段：值为 `task-t`、`negotiation-t`、`notification-t` 或 `authorization-t` 时，分别使用该扩展定义的 Span 和 Log 属性白名单。其他属性只校验名称、类型、信号适用范围和必填性，不校验业务取值。
 
 白名单内的结构化日志使用 `observe.log`。通用 OpenTelemetry 日志使用 `observe.logRecord`；传入的可选事件名写入标准 EventName 字段，不会重复写入为 `event.name` 属性。
-
-`sdk.exportFailureCounts()` 返回本地的不可变快照，分别统计 Trace、Metric 和 Log 的导出失败批次。计数跨 flush 和导出器更新保留，SDK 实例重建后归零；不包含队列丢弃、被拒绝输入和未到达导出器的失败，也不能证明后端已存储数据。
 
 
 ## 版本和构建范围
@@ -234,6 +224,13 @@ HTTP/Protobuf 填写 Collector 基地址，SDK 自动追加 `/v1/traces`、`/v1/
 - [`observability-sdk-log4j2/`](observability-sdk-log4j2/) 仅转发带指定 Marker 的日志。`create` 按结构化信号白名单校验 MDC；`createGeneral` 使用通用日志规则接收普通 MDC 字段，并优先使用当前 Trace 上下文。
 
 本地存储栈和独立消费者均提供双语说明：[Consumer Smoke](consumer-smoke/README.md) · [Consumer Smoke 中文版](consumer-smoke/README.zh-CN.md)；[Local Storage](deploy/local-storage/README.md) · [本地存储中文版](deploy/local-storage/README.zh-CN.md)。
+
+## 文档
+
+- [API 参考：异步上下文传播](doc/zh/API参考.md#异步上下文传播)
+- [长周期任务与 Webhook](doc/zh/长周期任务与Webhook.md)
+- [运维排障](doc/zh/运维排障.md)
+- [文档索引](doc/zh/README.md)
 
 ## 示例与验证
 
