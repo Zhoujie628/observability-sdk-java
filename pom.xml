@@ -20,6 +20,7 @@
 
   <properties>
     <revision>1.0.0-SNAPSHOT</revision>
+    <central.skipUpload>false</central.skipUpload>
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <otel.version>1.68.0</otel.version>
@@ -207,6 +208,7 @@
             <configuration>
               <publishingServerId>central</publishingServerId>
               <autoPublish>true</autoPublish>
+              <skipUpload>${central.skipUpload}</skipUpload>
               <waitUntil>validated</waitUntil>
             </configuration>
           </plugin>

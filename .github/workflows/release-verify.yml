@@ -77,8 +77,9 @@ jobs:
           MAVEN_GPG_PASSPHRASE: ${{ secrets.SIGNING_PASSWORD }}
         run: |
           mvn -B -ntp -Pexamples -Drevision="${VERSION}" clean verify
-          mvn -B -ntp -Prelease -DskipTests -Drevision="${VERSION}" verify \
+          mvn -B -ntp -Prelease -DskipTests -Dcentral.skipUpload=true -Drevision="${VERSION}" deploy \
             -Dgpg.executable=gpg -Dgpg.keyname="${SIGNING_KEY_ID}"
+          gpg --verify "target/observability-sdk-parent-${VERSION}.pom.asc" "target/observability-sdk-parent-${VERSION}.pom"
           for module in observability-sdk observability-sdk-a2a-java observability-sdk-log4j2; do
             for artifact in "${module}/target/${module}-${VERSION}.jar" \
                             "${module}/target/${module}-${VERSION}-sources.jar" \
@@ -90,5 +91,35 @@ jobs:
             done
           done
 
-      - name: Confirm no publication command was run
-        run: echo "This workflow runs Maven verify only; it does not run deploy or create a release."
+      - name: Verify the local Central bundle
+        env:
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          python3 - "$VERSION" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+          from zipfile import ZipFile
+
+          version = sys.argv[1]
+          modules = ("observability-sdk-parent", "observability-sdk", "observability-sdk-a2a-java", "observability-sdk-log4j2")
+          namespace = {"m": "http://maven.apache.org/POM/4.0.0"}
+          with ZipFile("target/central-publishing/central-bundle.zip") as bundle:
+              names = set(bundle.namelist())
+              for module in modules:
+                  base = f"net/openan/{module}/{version}/{module}-{version}"
+                  suffixes = (".pom",) if module == "observability-sdk-parent" else (".pom", ".jar", "-sources.jar", "-javadoc.jar")
+                  for suffix in suffixes:
+                      for item in (base + suffix, base + suffix + ".asc"):
+                          if item not in names:
+                              raise SystemExit(f"Missing bundle entry: {item}")
+                  if module in ("observability-sdk-a2a-java", "observability-sdk-log4j2"):
+                      root = ET.fromstring(bundle.read(base + ".pom"))
+                      dependencies = root.findall("./m:dependencies/m:dependency", namespace)
+                      versions = [d.findtext("m:version", namespaces=namespace) for d in dependencies
+                                  if d.findtext("m:groupId", namespaces=namespace) == "net.openan"
+                                  and d.findtext("m:artifactId", namespaces=namespace) == "observability-sdk"]
+                      if versions != [version]:
+                          raise SystemExit(f"Unexpected core dependency in {module}: {versions}")
+          print("Bundle entries and adapter dependency versions verified; upload was disabled.")
+          PY

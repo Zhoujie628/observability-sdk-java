@@ -289,7 +289,7 @@ mvn -B -ntp -Papi-compatibility '-Dapi.baseline.version=1.0.0' verify
 
 `mvn verify` runs the dependency upper-bound check, basic source-hygiene checks, unit tests, and source/Javadoc artifact generation. The hygiene check rejects tabs, missing final newlines, and redundant imports without reformatting the existing codebase.
 
-The repository also contains a manually dispatched **Release verification** workflow. It validates the requested semantic version, required Central and GPG secrets, creates signed artifacts, and verifies their signatures. It runs `verify` only: it does not create a tag, upload artifacts, or publish a release. The tag-triggered release workflow publishes the core `observability-sdk` and both adapter modules from the root reactor.
+The repository also contains a manually dispatched **Release verification** workflow. It validates the requested semantic version, required Central and GPG secrets, creates signed artifacts, and verifies their signatures. It creates and checks a local Central bundle with uploads disabled; it does not create a tag or publish a release. The tag-triggered release workflow publishes the core `observability-sdk` and both adapter modules from the root reactor.
 
 For local release preparation without a signing key, run:
 

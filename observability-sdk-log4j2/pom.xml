@@ -12,7 +12,7 @@
   <name>OpenAN Observability SDK Log4j2 bridge</name>
   <dependencies>
     <dependency>
-      <groupId>net.openan</groupId><artifactId>observability-sdk</artifactId><version>${project.version}</version>
+      <groupId>net.openan</groupId><artifactId>observability-sdk</artifactId><version>${revision}</version>
     </dependency>
     <dependency>
       <groupId>org.apache.logging.log4j</groupId><artifactId>log4j-core</artifactId><version>2.25.3</version><scope>provided</scope>
@@ -23,6 +23,9 @@
   </dependencies>
   <build>
     <resources>
+      <resource>
+        <directory>src/main/resources</directory>
+      </resource>
       <resource>
         <directory>${project.basedir}/..</directory>
         <includes>
