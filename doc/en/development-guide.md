@@ -112,7 +112,7 @@ try (var workflowSpan = observe.trace("workflow", SignalKind.INTERNAL, workflow)
 
 An agent substep trace uses `substep.<substep-name>` and requires the agent name, substep name, and substep status. `agent.skills` is a list of strings. A substep that decides human intervention is needed can carry `substep.automated=false` (see 3.2).
 
-Only record token metrics when the model provider reports usage. The numeric value below is illustrative; it is not inferred by the SDK. The A2A-T LLM adapter exposes its usage separately and must not be used to populate Agent token metrics; A2A-T may fill missing usage with zeroes.
+Only record token metrics when the model provider reports usage. The numeric value below is illustrative; it is not inferred by the SDK. Keep A2A-T model usage separate from Agent token metrics; A2A-T may fill missing usage with zeroes.
 
 ```java
 var substep = Map.of(
@@ -181,7 +181,7 @@ When code inside the handler needs to enrich the active span, `ObservedRequestHa
 SDK-owned handle; treat it as borrowed and do not close it.
 
 The A2A module also offers `ObservedHttpHandler` for JDK `HttpServer`, limited to synchronous `SendMessage`. It does not
-observe streaming responses or task completion. `observability-sdk-a2at-llm` can report complete non-negative input and output usage through a listener. It does not record Agent token metrics; the application associates usage with the A2A span. `observability-sdk-log4j2` forwards only logs with a configured
+observe streaming responses or task completion. `observability-sdk-log4j2` forwards only logs with a configured
 Marker. See the [API Reference](api-reference.md) for the adapter boundaries and methods.
 
 Use `observe.log` for a structured signal name defined by the YAML allowlist. Use `observe.logRecord` for a general

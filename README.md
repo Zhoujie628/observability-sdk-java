@@ -49,10 +49,9 @@ The following source POM combination is the baseline for building this repositor
 |---|---|---|
 | Core SDK | `0.1.0-SNAPSHOT` | JDK 17+, OpenTelemetry 1.68.0 |
 | A2A Java adapter | `0.1.0-SNAPSHOT` | matching core, A2A Java `1.2.0.Final` |
-| A2A-T LLM adapter | `0.1.0-SNAPSHOT` | matching core, A2A-T LLM `1.1.1` |
 | Log4j2 adapter | `0.1.0-SNAPSHOT` | matching core; application provides Log4j2 Core, source POM uses `2.25.3` |
 
-On 2026-12-08, Maven Central metadata for `net.openan:observability-sdk` listed `0.0.1-rc.1`, while metadata for the three adapter coordinates returned 404. Publication status can change; check the repository before consuming an artifact. Source on `main` is not evidence that a feature is in a published release.
+On 2026-12-08, Maven Central metadata for `net.openan:observability-sdk` listed `0.0.1-rc.1`, while metadata for the adapter coordinates returned 404. Publication status can change; check the repository before consuming an artifact. Source on `main` is not evidence that a feature is in a published release.
 
 The root Maven build includes only the core SDK. For source development, run `mvn -B -ntp install` at the root, then `mvn -B -ntp clean verify` or `install` in each required adapter directory. A successful adapter or consumer build proves compilation and its tests, not behavior with a real Collector, application framework, or storage backend.
 
@@ -258,7 +257,6 @@ var traceBatch = BatchConfig.builder()
 Optional integrations use separate Maven POMs and are not included in the core artifact:
 
 - [`observability-sdk-a2a-java`](observability-sdk-a2a-java/) wraps A2A Java 1.2 client transports and server request handlers. It collects synchronous protocol calls and propagates W3C context. Server headers must be supplied by the host framework. The standard client streaming API has no completion callback, so it only propagates context; the overload that accepts the real transport completion stage records the full stream. Server stream spans end with the publisher; unary server spans measure handler invocation, not task completion.
-- [`observability-sdk-a2at-llm`](observability-sdk-a2at-llm/) records token metrics from usage actually returned by an A2A-T LLM client; it does not estimate missing usage.
 - [`observability-sdk-log4j2`](observability-sdk-log4j2/) forwards events with a configured Marker. `create` validates structured signal attributes and prefers valid MDC IDs; `createGeneral` accepts ordinary MDC fields and prefers a valid current context.
 
 ## Examples and verification
