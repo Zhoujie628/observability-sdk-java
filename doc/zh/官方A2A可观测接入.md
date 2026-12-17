@@ -16,7 +16,7 @@
 
 ## 依赖与版本
 
-应用需要核心 `net.openan:observability-sdk`、可选模块 `net.openan:observability-sdk-a2a-java`，以及匹配应用 A2A Java 版本的官方 `org.a2aproject.sdk:a2a-java-sdk-opentelemetry-client` / `a2a-java-sdk-opentelemetry-server`。核心构件与 OpenAN 适配模块使用兼容版本，并在实际使用的 Maven 仓库确认可获得；源码存在不表示对应构件已发布。源码构建时先在根目录 `mvn -B -ntp install`，再对适配模块运行 `mvn -B -ntp -f observability-sdk-a2a-java/pom.xml install`。
+应用需要核心 `net.openan:observability-sdk`、可选模块 `net.openan:observability-sdk-a2a-java`，以及匹配应用 A2A Java 版本的官方 `org.a2aproject.sdk:a2a-java-sdk-opentelemetry-client` / `a2a-java-sdk-opentelemetry-server`。核心构件与 OpenAN 适配模块使用兼容版本，并在实际使用的 Maven 仓库确认可获得；源码存在不表示对应构件已发布。源码构建时在根目录运行 `mvn -B -ntp install`，多模块构建会安装核心及适配器。
 
 SDK 适配模块的源码 POM 以 A2A Java `1.2.0.Final` 编译；观测中心 Demo 通过依赖管理使用官方 `1.5.1.Final`。这是两个不同的依赖组合，不代表所有版本兼容。接入时使用依赖树确认最终解析版本，并对目标组合运行真实集成测试。Demo 的依赖声明和锁定版本分别见 [POM](https://github.com/project-openan/observability-center/blob/1e46168/complaint-observability-demo/pom.xml) 和 [sdk-lock.json](https://github.com/project-openan/observability-center/blob/1e46168/complaint-observability-demo/sdk-lock.json)。
 

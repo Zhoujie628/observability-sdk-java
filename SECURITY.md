@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes are evaluated on the current supported release line. Users of older versions should first upgrade to the latest release.
+Security fixes are evaluated on the 1.0.x release line (from v1.0.0) and the current `main` branch. Users of older versions should first upgrade to the latest release.
 
 ## Reporting a vulnerability
 

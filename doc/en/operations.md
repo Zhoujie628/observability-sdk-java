@@ -2,7 +2,7 @@
 
 [简体中文](../zh/运维排障.md) · [Development guide](development-guide.md) · [API reference](api-reference.md) · [Signal catalog](signal-catalog.md)
 
-Check the actual commit or published artifact used by the application. Core and adapters build independently; a successful build does not establish end-to-end integration with a real application, Collector and backend.
+Check the actual commit or published artifact used by the application. The core and adapters are separate modules in the same reactor; a successful build does not establish end-to-end integration with a real application, Collector and backend.
 
 ## Check each stage
 

@@ -15,7 +15,7 @@ This guide explains how to integrate the Java SDK, configure a Collector, record
 <dependency>
   <groupId>net.openan</groupId>
   <artifactId>observability-sdk</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>1.0.0-SNAPSHOT</version>
 </dependency>
 ```
 
@@ -45,7 +45,7 @@ Use `sdk.setEnabled(false)` to stop creation of new signals at runtime and `sdk.
 
 ### Check signal names and attribute allowlists first
 
-The examples below use names and attributes from the [runtime YAML](../../src/main/resources/observability/zh/) and [signal catalog](signal-catalog.md); applications supply values at the actual business event. Structured `trace`, `metric` and `log` require defined signal names and attributes allowed for **that specific signal**, with the required types and fields. Use either an attribute short name or its YAML-declared OTel name, not both aliases together. `step.<name>` and `substep.<name>` follow YAML name patterns with an application-supplied step suffix. `logRecord` is a general log API and follows general-log rules rather than the structured log allowlist.
+The examples below use names and attributes from the [runtime YAML](../../observability-sdk/src/main/resources/observability/zh/) and [signal catalog](signal-catalog.md); applications supply values at the actual business event. Structured `trace`, `metric` and `log` require defined signal names and attributes allowed for **that specific signal**, with the required types and fields. Use either an attribute short name or its YAML-declared OTel name, not both aliases together. `step.<name>` and `substep.<name>` follow YAML name patterns with an application-supplied step suffix. `logRecord` is a general log API and follows general-log rules rather than the structured log allowlist.
 
 For Task-T, an extended `SendMessage` span uses `extension.name` and requires `task.type`; the `message` log uses the extension's log allowlist. The `task.duration` metric has its own dimensions: it requires `task.type` and does not accept the span's `extension.name` as a dimension. Unknown signal names, disallowed attributes, missing required fields or wrong types reject the structured signal and produce a local diagnostic. A rejected `trace` returns a safely closable no-op handle, not an actual span. See [operations](operations.md).
 
@@ -139,19 +139,16 @@ try (var span = observe.trace("substep.retrieve-alarms", SignalKind.INTERNAL, su
 
 ### 3.4 Lower-change integrations
 
-The core API is explicit. For the official A2A OTel integration see [official A2A OpenTelemetry integration](official-a2a-integration.md). The `ObservedClientTransport` / `ObservedRequestHandler` approach below is a separate choice in which OpenAN wrappers create the spans. Separate adapters can collect supported A2A and Log4j2 signals with fewer call-site changes,
-but the application still has to install the adapter and connect it to the real transport or logger. These modules
-have independent Maven POMs and are not built by the core SDK's default Maven command.
+The core API is explicit. For the official A2A OTel integration see [official A2A OpenTelemetry integration](official-a2a-integration.md). The `ObservedClientTransport` / `ObservedRequestHandler` approach below is a separate choice in which OpenAN wrappers create the spans. Separate adapters can collect supported A2A and Log4j2 signals with fewer call-site changes, but the application still has to install the adapter and connect it to the real transport or logger. These modules are part of the root multi-module reactor; the default root build compiles and tests them, but they are not packaged into the core JAR.
 
-To build the local A2A adapter after the core SDK, run these commands from the repository root:
+Build the core and both adapters from the repository root:
 
 ```powershell
 mvn -B -ntp install
-mvn -B -ntp -f observability-sdk-a2a-java/pom.xml install
 ```
 
 Add `observability-sdk-a2a-java` as a dependency in the consumer application. The version must match the core SDK;
-the current source version is `0.1.0-SNAPSHOT`. The adapter is connected at the transport/handler boundary:
+the current source version is `1.0.0-SNAPSHOT`. The adapter is connected at the transport/handler boundary:
 
 ```java
 ClientTransport observedClient = new ObservedClientTransport(realClientTransport, sdk.observe());
@@ -244,13 +241,13 @@ See the [API Reference](api-reference.md#sdkconfig-and-sdkconfigbuilder) for end
 
 ## 6. Signal definitions and validation
 
-Three definitions under `src/main/resources/observability/zh/` are packaged in the JAR and loaded by the SDK. The files under `src/main/resources/observability/en/` are English reference copies; changing them alone does not change runtime validation:
+Three definitions under `observability-sdk/src/main/resources/observability/zh/` are packaged in the JAR and loaded by the SDK. The files under `observability-sdk/src/main/resources/observability/en/` are English reference copies; changing them alone does not change runtime validation:
 
 | File | Coverage |
 |---|---|
-| `src/main/resources/observability/zh/a2at.yaml` | A2A and four A2A-T extensions |
-| `src/main/resources/observability/zh/workflow.yaml` | Workflow and step |
-| `src/main/resources/observability/zh/agent.yaml` | Agent, substep, and token usage |
+| `observability-sdk/src/main/resources/observability/zh/a2at.yaml` | A2A and four A2A-T extensions |
+| `observability-sdk/src/main/resources/observability/zh/workflow.yaml` | Workflow and step |
+| `observability-sdk/src/main/resources/observability/zh/agent.yaml` | Agent, substep, and token usage |
 
 Each YAML file declares its `version`, attribute types and OpenTelemetry names, trace/log allowlists and required attributes, and metric types and dimensions. At runtime, the SDK:
 
@@ -268,7 +265,7 @@ Change the relevant YAML file and increment its `version`. Update at the same ti
 1. unit tests covering the new name, attribute, and rejection cases;
 2. a runnable example;
 3. the relevant tables or examples in both language versions of these docs;
-4. the pending-release section in `CHANGELOG.md`.
+4. the release section in `CHANGELOG.md`.
 
 YAML is currently packaged inside the JAR. A definition change requires a new SDK build and release; an already running application does not reload it.
 
@@ -276,10 +273,10 @@ YAML is currently packaged inside the JAR. A definition change requires a new SD
 
 - Versions use semantic versioning. A patch version is for compatible fixes, a minor version for compatible capabilities, and a major version for breaking public API changes.
 - Public classes, methods, enum values, and builder methods in `net.openan.observability` are public API. `net.openan.observability.internal` is outside the compatibility commitment.
-- After the first formal release, use its Maven Central artifact as the binary and source compatibility baseline. Check later changes with:
+- After `1.0.0` is published, use its Maven Central artifact as the binary and source compatibility baseline. Check later changes with:
 
 ```powershell
-mvn -B -ntp -Papi-compatibility '-Dapi.baseline.version=0.1.0' verify
+mvn -B -ntp -Papi-compatibility '-Dapi.baseline.version=1.0.0' verify
 ```
 
 - Before removing or replacing a public API, mark it `@Deprecated` in a minor release, describe the replacement, and retain it through at least the next major version.
@@ -289,13 +286,13 @@ mvn -B -ntp -Papi-compatibility '-Dapi.baseline.version=0.1.0' verify
 
 `mvn verify` runs the dependency upper-bound check, basic source-hygiene checks, unit tests, and source/Javadoc artifact generation. The hygiene check rejects tabs, missing final newlines, and redundant imports without reformatting the existing codebase.
 
-The repository also contains a manually dispatched **Release verification** workflow. It validates the requested semantic version, required Central and GPG secrets, creates signed artifacts, and verifies their signatures. It runs `verify` only: it does not create a tag, upload artifacts, or publish a release.
+The repository also contains a manually dispatched **Release verification** workflow. It validates the requested semantic version, required Central and GPG secrets, creates signed artifacts, and verifies their signatures. It runs `verify` only: it does not create a tag, upload artifacts, or publish a release. The tag-triggered release workflow publishes the core `observability-sdk` and both adapter modules from the root reactor.
 
 For local release preparation without a signing key, run:
 
 ```powershell
-mvn -B -ntp -Pexamples -Drevision=0.1.0-rc.1 clean verify
-mvn -B -ntp -DskipTests -Drevision=0.1.0-rc.1 verify org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeAggregateBom
+mvn -B -ntp -Pexamples -Drevision=1.0.0 clean verify
+mvn -B -ntp -DskipTests -Drevision=1.0.0 verify org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeAggregateBom
 ```
 
 The generated SBOM files are `target/bom.json` and `target/bom.xml`. The CI workflow also runs an independent Maven consumer against a Collector and checks that the Collector output contains the expected trace, metric, and log signals.
@@ -313,7 +310,7 @@ Run the workflow and agent example:
 ```powershell
 $env:OTEL_EXPORTER_OTLP_PROTOCOL = 'grpc'
 $env:OTEL_EXPORTER_OTLP_ENDPOINT = 'http://localhost:4317'
-mvn -B -ntp -Pexamples test-compile exec:java '-Dexec.classpathScope=test' '-Dexec.mainClass=net.openan.observability.example.WorkflowAgentExample' '-Dexec.args=local' '-Dexec.cleanupDaemonThreads=false'
+mvn -B -ntp -Pexamples -pl observability-sdk test-compile exec:java '-Dexec.classpathScope=test' '-Dexec.mainClass=net.openan.observability.example.WorkflowAgentExample' '-Dexec.args=local' '-Dexec.cleanupDaemonThreads=false'
 ```
 
 Run the independent Maven consumer check:

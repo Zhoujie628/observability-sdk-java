@@ -33,14 +33,8 @@ jobs:
       - name: Build and run tests
         run: mvn -B -ntp -Pexamples clean verify
 
-      - name: Install SDK artifact for consumer verification
+      - name: Install reactor artifacts for consumer verification
         run: mvn -B -ntp -DskipTests install
-
-      - name: Verify A2A Java client integration
-        run: mvn -B -ntp -f observability-sdk-a2a-java/pom.xml clean verify
-
-      - name: Verify Log4j2 integration
-        run: mvn -B -ntp -f observability-sdk-log4j2/pom.xml clean verify
 
       - name: Start OTLP HTTP Collector
         run: |
