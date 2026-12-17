@@ -36,7 +36,7 @@ The following source POM combination is the baseline for building this repositor
 | A2A Java adapter | `1.0.0-SNAPSHOT` | matching core, A2A Java `1.2.0.Final` |
 | Log4j2 adapter | `1.0.0-SNAPSHOT` | matching core; application provides Log4j2 Core, source POM uses `2.26.1` |
 
-This commit prepares `1.0.0` for the 26-winter release. The root POM (`observability-sdk-parent`, packaging `pom`) aggregates three modules: the core `observability-sdk`, `observability-sdk-a2a-java`, and `observability-sdk-log4j2`. Pushing the `v1.0.0` tag runs the release workflow, which publishes all three modules. As of 2026-12-17, Maven Central metadata lists `0.0.1-rc.1` for the core artifact and the adapter coordinates return 404. Publication status can change; check the repository before consuming an artifact. Source revision `1.0.0-SNAPSHOT` is a development coordinate, not a newer release.
+`1.0.0` is published from the `v1.0.0` tag. Maven Central lists `1.0.0` for the core artifact and both adapters (`observability-sdk-a2a-java` and `observability-sdk-log4j2`). The root POM (`observability-sdk-parent`, packaging `pom`) aggregates the three modules; the `v1.0.0` tag runs the release workflow. Source revision `1.0.0-SNAPSHOT` remains a development coordinate; use the tagged release for production.
 
 Run `mvn -B -ntp clean verify` or `install` at the repository root to build and test the core and both adapters in one reactor. `consumer-smoke` remains an independent Maven application that consumes the installed core artifact. A successful module or consumer build proves compilation and its tests, not behavior with a real Collector, application framework, or storage backend.
 

@@ -63,5 +63,5 @@ Compared with 0.0.1-rc.1.
 
 - Signal YAML files are bundled in the SDK JAR. Updating a definition requires a new SDK build.
 - Sampling, retry, and batch queue settings use OpenTelemetry SDK defaults.
-- Before v1.0.0 is published, Maven Central has no adapter coordinates; the tag workflow
-  publishes them together with the core artifact.
+- Before v1.0.0, Maven Central had no adapter coordinates; v1.0.0 publishes them together
+  with the core artifact.

@@ -39,7 +39,7 @@
 | A2A Java 适配器 | `1.0.0-SNAPSHOT` | 同版本核心、A2A Java `1.2.0.Final` |
 | Log4j2 适配器 | `1.0.0-SNAPSHOT` | 同版本核心；应用提供 Log4j2 Core，源码 POM 使用 `2.26.1` |
 
-本次提交准备 26-winter `1.0.0` 发布。根 POM（`observability-sdk-parent`，packaging `pom`）聚合三个模块：核心 `observability-sdk`、`observability-sdk-a2a-java` 和 `observability-sdk-log4j2`。推送 `v1.0.0` 标签会运行发布流程，发布这三个模块。截至 2026-12-17，Maven Central 核心元数据为 `0.0.1-rc.1`，适配器坐标返回 404；发布状态可能变化，请在消费前核对仓库。源码 revision `1.0.0-SNAPSHOT` 是开发坐标，不是更新的正式版本。
+`1.0.0` 已通过 `v1.0.0` 标签发布。Maven Central 已提供核心构件和两个适配器（`observability-sdk-a2a-java`、`observability-sdk-log4j2`）的 `1.0.0` 版本。根 POM（`observability-sdk-parent`，packaging `pom`）聚合三个模块，`v1.0.0` 标签会运行发布流程。源码 revision `1.0.0-SNAPSHOT` 仍是开发坐标；生产使用请选择带标签的正式版本。
 
 在仓库根目录执行 `mvn -B -ntp clean verify` 或 `install`，即可在一个 reactor 中构建并测试核心与两个适配器。`consumer-smoke` 仍是独立 Maven 应用，用于消费已安装的核心构件。模块或消费方构建成功只证明依赖可编译和其测试通过；实际 Collector、框架运行及下游存储仍需分别验证。
 

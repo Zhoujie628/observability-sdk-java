@@ -273,7 +273,7 @@ YAML is currently packaged inside the JAR. A definition change requires a new SD
 
 - Versions use semantic versioning. A patch version is for compatible fixes, a minor version for compatible capabilities, and a major version for breaking public API changes.
 - Public classes, methods, enum values, and builder methods in `net.openan.observability` are public API. `net.openan.observability.internal` is outside the compatibility commitment.
-- After `1.0.0` is published, use its Maven Central artifact as the binary and source compatibility baseline. Check later changes with:
+- Use the published `1.0.0` Maven Central artifact as the binary and source compatibility baseline. Check later changes with:
 
 ```powershell
 mvn -B -ntp -Papi-compatibility '-Dapi.baseline.version=1.0.0' verify
