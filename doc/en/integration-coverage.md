@@ -6,6 +6,7 @@ This describes the SDK and its optional modules; it does not guarantee availabil
 
 | Component | Minimum integration | Automatic collection | Application responsibilities and limits |
 |---|---|---|---|
+| Official A2A OTel + OpenAN enrichers | Official decorators outside the OpenAN enrichers on the real transport / handler | Official instrumentation creates protocol spans; enrichers add application-supplied attributes | Application supplies real fields, inbound context and stream lifecycle handling; see the [integration guide](official-a2a-integration.md) |
 | A2A Java 1.2 client | Wrap each `ClientTransport` creation or injection point | CLIENT span, available protocol IDs, operation duration and W3C headers for unary calls | Supply business fields and response hooks; only wrapped calls are observed; prevent duplicate instrumentation |
 | A2A client streams | In addition, provide actual completion for each stream call | Overload with completion records stream, event, end and duration | Ordinary API propagates context only; complete the stage on success, failure, cancellation and timeout |
 | A2A Java 1.2 server | Wrap each `RequestHandler` and supply real inbound-header extraction | SERVER spans and available IDs; Publisher events, completion, error and cancellation | Unary span measures handler call; propagate context to async executors; unsubscribed or unterminated streams cannot be ended automatically |
