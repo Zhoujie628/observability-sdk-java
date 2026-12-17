@@ -302,7 +302,7 @@ try (var scope = TraceContextPropagation.extractToCurrent(headers, getter);
 
 ### `enrichA2ASpan(Span, String, Map)`
 
-将已有 OpenTelemetry Span 按 A2A 协议属性规则补全属性（`gen_ai.agent.a2a.operation.name` 等），返回是否成功。A2A 集成模块内部使用，应用代码一般不需直接调用。
+向已有、仍在记录的 OpenTelemetry Span 写入通过对应 A2A 信号定义处理的属性；不会创建或结束 Span。返回 `false` 表示无法增强；返回 `true` 也不保证每个输入字段都被写入。官方 A2A 模块与增强器的组合见[接入指南](官方A2A可观测接入.md)。
 
 ### `borrowA2ASpan(Span, String, Map)`
 

@@ -51,7 +51,7 @@ For Task-T, an extended `SendMessage` span uses `extension.name` and requires `t
 
 ### 3.1 A2A / A2A-T
 
-Create an A2A message span or enrich an existing protocol span. To supply A2A-T extension attributes, use `extension.name` to select the allowlist. A structured `message` log requires it.
+An application can manually create A2A protocol spans with the SDK, use the SDK A2A wrappers, or let official A2A OpenTelemetry instrumentation create them and enrich the existing spans. For the official integration, see [official A2A OpenTelemetry integration](official-a2a-integration.md); do not create another entry span for the same call. The example below shows manual creation. Use `extension.name` to select the A2A-T extension allowlist; a structured `message` log requires it.
 
 | `extension.name` | Example attributes |
 |---|---|
@@ -139,10 +139,7 @@ try (var span = observe.trace("substep.retrieve-alarms", SignalKind.INTERNAL, su
 
 ### 3.4 Lower-change integrations
 
-The core API is explicit. Separate adapters can collect supported A2A and Log4j2 signals with fewer call-site changes,
-but the application still has to install the adapter and connect it to the real transport or logger. These modules are
-part of the root multi-module reactor; they are built and tested by the default root build but are not packaged into
-the core JAR.
+The core API is explicit. For the official A2A OTel integration see [official A2A OpenTelemetry integration](official-a2a-integration.md). The `ObservedClientTransport` / `ObservedRequestHandler` approach below is a separate choice in which OpenAN wrappers create the spans. Separate adapters can collect supported A2A and Log4j2 signals with fewer call-site changes, but the application still has to install the adapter and connect it to the real transport or logger. These modules are part of the root multi-module reactor; the default root build compiles and tests them, but they are not packaged into the core JAR.
 
 Build the core and both adapters from the repository root:
 

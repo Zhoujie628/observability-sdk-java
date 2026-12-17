@@ -299,7 +299,7 @@ that must be closed after the inbound operation.
 
 ### `enrichA2ASpan(Span, String, Map)`
 
-Populates A2A protocol attributes (`gen_ai.agent.a2a.operation.name`, etc.) on an existing OpenTelemetry Span. Returns `true` when conversion and attribute write succeeded; unconfigured attributes are discarded. Returns `false` when the SDK is disabled, the span is `null` or not recording, the name is not an A2A span name, or the attributes fail validation. Used internally by the A2A integration modules; application code rarely needs to call it directly.
+Populates A2A protocol attributes (`gen_ai.agent.a2a.operation.name`, etc.) on an existing OpenTelemetry Span. Returns `true` when conversion and attribute write succeeded; unconfigured attributes are discarded. Returns `false` when the SDK is disabled, the span is `null` or not recording, the name is not an A2A span name, or the attributes fail validation. See the [official A2A integration guide](official-a2a-integration.md) for composition and usage.
 
 ### `borrowA2ASpan(Span, String, Map)`
 
