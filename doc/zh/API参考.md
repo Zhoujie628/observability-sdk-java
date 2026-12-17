@@ -194,7 +194,7 @@ void metric(String id, Number value, Map<String, ?> attributes, ObservationSpan 
 
 记录一个指标样本。数值必须是有限且非负；计数器仅接受 Java 整数类型。`id` 使用 YAML 的短名称或指标 OpenTelemetry 全名。
 
-默认方法使用当前上下文。需要在异步回调、Span 已不再是当前上下文等场景关联 Metric 与 Trace 时，传入产生该指标的 `ObservationSpan`。SDK 将该 Span 上下文传给 OTel Metrics；当 Span 被采样且后端开启 Exemplar 存储时，Histogram 与 Counter Metric 样本均可携带 Trace ID、Span ID（OTel Java 1.56.0 及以上版本的 Counter 聚合支持 Exemplar，本项目使用 1.68.0）。
+默认方法使用当前上下文。需要在异步回调、Span 已不再是当前上下文等场景关联 Metric 与 Trace 时，传入产生该指标的 `ObservationSpan`。SDK 将该 Span 上下文传给 OTel Metrics；当 Span 被采样且后端开启 Exemplar 存储时，Histogram 与 Counter Metric 样本均可携带 Trace ID、Span ID（OTel Java 1.56.0 及以上版本的 Counter 聚合支持 Exemplar，本项目使用 1.69.0）。
 
 ```java
 observe.metric("workflow.duration", 0.18, Map.of(

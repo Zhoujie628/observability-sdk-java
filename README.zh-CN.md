@@ -35,7 +35,7 @@
 
 | 模块 | 源码版本 | 直接依赖 / 构建条件 |
 |---|---|---|
-| 核心 SDK | `1.0.0-SNAPSHOT` | JDK 17+、OpenTelemetry 1.68.0 |
+| 核心 SDK | `1.0.0-SNAPSHOT` | JDK 17+、OpenTelemetry 1.69.0 |
 | A2A Java 适配器 | `1.0.0-SNAPSHOT` | 同版本核心、A2A Java `1.2.0.Final` |
 | Log4j2 适配器 | `1.0.0-SNAPSHOT` | 同版本核心；应用提供 Log4j2 Core，源码 POM 使用 `2.26.1` |
 

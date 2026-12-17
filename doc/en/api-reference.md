@@ -190,7 +190,7 @@ void metric(String id, Number value, Map<String, ?> attributes, ObservationSpan 
 
 Records a metric sample. Values must be finite and non-negative; counters accept Java integer types only. `id` may be the YAML short name or the metric OpenTelemetry name.
 
-The default overload uses the current context. For asynchronous callbacks or other cases where the source span is no longer current, provide the `ObservationSpan` that produced the measurement. The SDK supplies its context to OTel Metrics; when the span is sampled and the backend stores Exemplars, both Histogram and Counter metric samples can carry its Trace ID and Span ID (Counter aggregation exports Exemplars in OTel Java 1.56.0 and later; this project uses 1.68.0).
+The default overload uses the current context. For asynchronous callbacks or other cases where the source span is no longer current, provide the `ObservationSpan` that produced the measurement. The SDK supplies its context to OTel Metrics; when the span is sampled and the backend stores Exemplars, both Histogram and Counter metric samples can carry its Trace ID and Span ID (Counter aggregation exports Exemplars in OTel Java 1.56.0 and later; this project uses 1.69.0).
 
 ```java
 observe.metric("workflow.duration", 0.18, Map.of(
