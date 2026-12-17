@@ -2,7 +2,7 @@
 
 [English](../en/api-reference.md) · [开发指南](开发指南.md)
 
-本文档对应当前 `0.1.0-SNAPSHOT` API。运行环境要求为 JDK 17 及以上。
+本文档对应当前 `1.0.0-SNAPSHOT` API。运行环境要求为 JDK 17 及以上。
 
 ## 包与入口
 
@@ -330,7 +330,7 @@ try (var scope = TraceContextPropagation.extractToCurrent(headers, getter);
 <dependency>
     <groupId>net.openan</groupId>
     <artifactId>observability-sdk-a2a-java</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>1.0.0-SNAPSHOT</version>
 </dependency>
 ```
 
@@ -350,7 +350,7 @@ A2A Java 1.2 的标准流式方法没有完成阶段。包装器只在这些方�
 
 ## 信号名称速查
 
-运行时从打包进 SDK 的 `src/main/resources/observability/zh/` YAML 加载允许属性、必填属性、类型和指标维度；英文 YAML 文件仅供参考。
+运行时从打包进 SDK 的 `observability-sdk/src/main/resources/observability/zh/` YAML 加载允许属性、必填属性、类型和指标维度；英文 YAML 文件仅供参考。
 
 | 分类 | Trace | Metric | Log |
 |---|---|---|---|

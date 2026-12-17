@@ -4,16 +4,22 @@
   <modelVersion>4.0.0</modelVersion>
 
   <groupId>net.openan</groupId>
-  <artifactId>observability-sdk</artifactId>
+  <artifactId>observability-sdk-parent</artifactId>
   <version>${revision}</version>
-  <packaging>jar</packaging>
+  <packaging>pom</packaging>
 
   <name>OpenAN Observability SDK for Java</name>
   <description>Java SDK for exporting A2A-T, workflow, and agent observability signals through OpenTelemetry.</description>
   <url>https://github.com/project-openan/observability-sdk-java</url>
 
+  <modules>
+    <module>observability-sdk</module>
+    <module>observability-sdk-a2a-java</module>
+    <module>observability-sdk-log4j2</module>
+  </modules>
+
   <properties>
-    <revision>0.1.0-SNAPSHOT</revision>
+    <revision>1.0.0-SNAPSHOT</revision>
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <otel.version>1.68.0</otel.version>
@@ -70,47 +76,7 @@
     </dependencies>
   </dependencyManagement>
 
-  <dependencies>
-    <dependency>
-      <groupId>org.yaml</groupId>
-      <artifactId>snakeyaml</artifactId>
-      <version>2.7</version>
-    </dependency>
-    <dependency>
-      <groupId>io.opentelemetry</groupId>
-      <artifactId>opentelemetry-sdk</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>io.opentelemetry</groupId>
-      <artifactId>opentelemetry-exporter-otlp</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>io.opentelemetry</groupId>
-      <artifactId>opentelemetry-sdk-testing</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.junit.jupiter</groupId>
-      <artifactId>junit-jupiter</artifactId>
-      <version>${junit.version}</version>
-      <scope>test</scope>
-    </dependency>
-  </dependencies>
-
   <build>
-    <resources>
-      <resource>
-        <directory>src/main/resources</directory>
-      </resource>
-      <resource>
-        <directory>${project.basedir}</directory>
-        <includes>
-          <include>LICENSE</include>
-          <include>NOTICE</include>
-        </includes>
-        <targetPath>META-INF</targetPath>
-      </resource>
-    </resources>
     <plugins>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
@@ -147,7 +113,7 @@
         <artifactId>maven-checkstyle-plugin</artifactId>
         <version>${maven.checkstyle.plugin.version}</version>
         <configuration>
-          <configLocation>${project.basedir}/config/checkstyle/checkstyle.xml</configLocation>
+          <configLocation>${maven.multiModuleProjectDirectory}/config/checkstyle/checkstyle.xml</configLocation>
           <includeTestSourceDirectory>true</includeTestSourceDirectory>
         </configuration>
         <executions>
@@ -205,6 +171,7 @@
         <version>${flatten.maven.plugin.version}</version>
         <configuration>
           <flattenMode>resolveCiFriendliesOnly</flattenMode>
+          <flattenedPomFilename>${project.artifactId}-${project.version}.pom</flattenedPomFilename>
           <updatePomFile>true</updatePomFile>
         </configuration>
         <executions>
@@ -228,33 +195,6 @@
   </build>
 
   <profiles>
-    <profile>
-      <id>examples</id>
-      <build>
-        <plugins>
-          <plugin>
-            <groupId>org.codehaus.mojo</groupId>
-            <artifactId>build-helper-maven-plugin</artifactId>
-            <version>3.9.0</version>
-            <executions>
-              <execution>
-                <id>add-example-sources</id>
-                <phase>generate-test-sources</phase>
-                <goals>
-                  <goal>add-test-source</goal>
-                </goals>
-                <configuration>
-                  <sources>
-                    <source>examples/src/main/java</source>
-                  </sources>
-                </configuration>
-              </execution>
-            </executions>
-          </plugin>
-        </plugins>
-      </build>
-    </profile>
-
     <profile>
       <id>release</id>
       <build>
@@ -287,57 +227,6 @@
                 <goals>
                   <goal>sign</goal>
                 </goals>
-              </execution>
-            </executions>
-          </plugin>
-        </plugins>
-      </build>
-    </profile>
-
-    <!--
-      Enable only after an artifact has been published. Example:
-      mvn -Papi-compatibility -Dapi.baseline.version=0.1.0 verify
-    -->
-    <profile>
-      <id>api-compatibility</id>
-      <activation>
-        <property><name>api.baseline.version</name></property>
-      </activation>
-      <build>
-        <plugins>
-          <plugin>
-            <groupId>com.github.siom79.japicmp</groupId>
-            <artifactId>japicmp-maven-plugin</artifactId>
-            <version>${japicmp.maven.plugin.version}</version>
-            <executions>
-              <execution>
-                <id>check-public-api-compatibility</id>
-                <phase>verify</phase>
-                <goals><goal>cmp</goal></goals>
-                <configuration>
-                  <oldVersion>
-                    <dependency>
-                      <groupId>${project.groupId}</groupId>
-                      <artifactId>${project.artifactId}</artifactId>
-                      <version>${api.baseline.version}</version>
-                    </dependency>
-                  </oldVersion>
-                  <newVersion>
-                    <file>
-                      <path>${project.build.directory}/${project.build.finalName}.jar</path>
-                    </file>
-                  </newVersion>
-                  <parameter>
-                    <onlyModified>true</onlyModified>
-                    <accessModifier>public</accessModifier>
-                    <ignoreMissingClasses>true</ignoreMissingClasses>
-                    <includes>
-                      <include>net.openan.observability.*</include>
-                    </includes>
-                    <breakBuildOnBinaryIncompatibleModifications>true</breakBuildOnBinaryIncompatibleModifications>
-                    <breakBuildOnSourceIncompatibleModifications>true</breakBuildOnSourceIncompatibleModifications>
-                  </parameter>
-                </configuration>
               </execution>
             </executions>
           </plugin>

@@ -44,16 +44,14 @@ After the artifacts are published, use the same released version for the SDK and
 </dependencies>
 ```
 
-For local development before release, install the core SDK first, then build the bridge from this directory:
+For local development, build the root reactor (the core and both adapters), or build this module with its core dependency from the repository root:
 
 ```powershell
-Set-Location ..
-mvn -B -ntp clean install
-Set-Location observability-sdk-log4j2
-mvn -B -ntp clean package
+mvn -B -ntp install
+mvn -B -ntp -pl observability-sdk-log4j2 -am clean verify
 ```
 
-The bridge is currently an independent Maven module; it is not included by the root SDK build.
+The bridge is a module in the root reactor and inherits dependency and plugin management from the root POM.
 
 ## Choose structured or general logs
 
@@ -147,7 +145,7 @@ Marker inheritance is supported. For example, a Marker that has `A2A_OBSERVABILI
 | `step` | `workflow.step.name`, `workflow.step.id`, `workflow.step.status` | `workflow.step.owner_agent` |
 | `message` | `extension.name`; Task-T also requires `task.type` | Attributes permitted by the selected A2A-T extension |
 
-For the message signal, `extension.name` must be one of `task-t`, `negotiation-t`, `notification-t`, or `authorization-t`. The selected value determines the allowed MDC attribute names. See [`a2at.yaml`](../src/main/resources/observability/en/a2at.yaml) for the complete list and [`agent.yaml`](../src/main/resources/observability/en/agent.yaml) and [`workflow.yaml`](../src/main/resources/observability/en/workflow.yaml) for Agent and Workflow definitions.
+For the message signal, `extension.name` must be one of `task-t`, `negotiation-t`, `notification-t`, or `authorization-t`. The selected value determines the allowed MDC attribute names. See [`a2at.yaml`](../observability-sdk/src/main/resources/observability/en/a2at.yaml) for the complete list and [`agent.yaml`](../observability-sdk/src/main/resources/observability/en/agent.yaml) and [`workflow.yaml`](../observability-sdk/src/main/resources/observability/en/workflow.yaml) for Agent and Workflow definitions.
 
 Values copied from MDC are strings. This is suitable for string attributes, but it cannot supply integer attributes such as `negotiation.round`, nor string-array attributes such as `agent.skills`. For signals requiring those values, call `sdk.observe().log(...)` directly with typed values instead of routing that event through the bridge.
 

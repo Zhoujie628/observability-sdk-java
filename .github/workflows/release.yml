@@ -23,7 +23,7 @@ jobs:
         shell: bash
         run: |
           [[ "${GITHUB_REF_TYPE}" == "tag" && "${GITHUB_REF_NAME}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$ ]] || {
-            echo "Run this workflow from a semantic version tag such as v0.1.0."
+            echo "Run this workflow from a semantic version tag such as v1.0.0."
             exit 1
           }
           git fetch origin +refs/heads/main:refs/remotes/origin/main
@@ -83,10 +83,13 @@ jobs:
       - name: Verify distribution notices
         shell: bash
         run: |
-          artifact="target/observability-sdk-${GITHUB_REF_NAME#v}.jar"
-          test -f "${artifact}" || { echo "Missing SDK jar: ${artifact}"; exit 1; }
-          unzip -l "${artifact}" | grep -q 'META-INF/LICENSE' || { echo "LICENSE is missing from ${artifact}"; exit 1; }
-          unzip -l "${artifact}" | grep -q 'META-INF/NOTICE' || { echo "NOTICE is missing from ${artifact}"; exit 1; }
+          version="${GITHUB_REF_NAME#v}"
+          for module in observability-sdk observability-sdk-a2a-java observability-sdk-log4j2; do
+            artifact="${module}/target/${module}-${version}.jar"
+            test -f "${artifact}" || { echo "Missing module jar: ${artifact}"; exit 1; }
+            unzip -l "${artifact}" | grep -q 'META-INF/LICENSE' || { echo "LICENSE is missing from ${artifact}"; exit 1; }
+            unzip -l "${artifact}" | grep -q 'META-INF/NOTICE' || { echo "NOTICE is missing from ${artifact}"; exit 1; }
+          done
 
       - name: Publish
         env:
