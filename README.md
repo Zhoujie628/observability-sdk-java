@@ -34,7 +34,7 @@ The following source POM combination is the baseline for building this repositor
 |---|---|---|
 | Core SDK | `1.0.0-SNAPSHOT` | JDK 17+, OpenTelemetry 1.68.0 |
 | A2A Java adapter | `1.0.0-SNAPSHOT` | matching core, A2A Java `1.2.0.Final` |
-| Log4j2 adapter | `1.0.0-SNAPSHOT` | matching core; application provides Log4j2 Core, source POM uses `2.25.3` |
+| Log4j2 adapter | `1.0.0-SNAPSHOT` | matching core; application provides Log4j2 Core, source POM uses `2.26.1` |
 
 This commit prepares `1.0.0` for the 26-winter release. The root POM (`observability-sdk-parent`, packaging `pom`) aggregates three modules: the core `observability-sdk`, `observability-sdk-a2a-java`, and `observability-sdk-log4j2`. Pushing the `v1.0.0` tag runs the release workflow, which publishes all three modules. As of 2026-12-17, Maven Central metadata lists `0.0.1-rc.1` for the core artifact and the adapter coordinates return 404. Publication status can change; check the repository before consuming an artifact. Source revision `1.0.0-SNAPSHOT` is a development coordinate, not a newer release.
 

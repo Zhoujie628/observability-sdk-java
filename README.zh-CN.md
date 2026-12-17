@@ -37,7 +37,7 @@
 |---|---|---|
 | 核心 SDK | `1.0.0-SNAPSHOT` | JDK 17+、OpenTelemetry 1.68.0 |
 | A2A Java 适配器 | `1.0.0-SNAPSHOT` | 同版本核心、A2A Java `1.2.0.Final` |
-| Log4j2 适配器 | `1.0.0-SNAPSHOT` | 同版本核心；应用提供 Log4j2 Core，源码 POM 使用 `2.25.3` |
+| Log4j2 适配器 | `1.0.0-SNAPSHOT` | 同版本核心；应用提供 Log4j2 Core，源码 POM 使用 `2.26.1` |
 
 本次提交准备 26-winter `1.0.0` 发布。根 POM（`observability-sdk-parent`，packaging `pom`）聚合三个模块：核心 `observability-sdk`、`observability-sdk-a2a-java` 和 `observability-sdk-log4j2`。推送 `v1.0.0` 标签会运行发布流程，发布这三个模块。截至 2026-12-17，Maven Central 核心元数据为 `0.0.1-rc.1`，适配器坐标返回 404；发布状态可能变化，请在消费前核对仓库。源码 revision `1.0.0-SNAPSHOT` 是开发坐标，不是更新的正式版本。
 
