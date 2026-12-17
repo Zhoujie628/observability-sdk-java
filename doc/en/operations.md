@@ -12,7 +12,7 @@ Check the actual commit or published artifact used by the application. The core 
 4. **Collector:** verify protocol, port, TLS, authentication and all three pipelines. `examples/collector-config.yaml` has a debug exporter for local inspection. Then check Collector reception and downstream export separately.
 5. **Backend:** query by test run ID, service and time range; inspect reception errors, retention, tenant and query translation. An HTTP success or Collector log alone does not establish storage.
 
-Trace and log batches use in-process queues; metrics aggregate and export periodically. Abrupt termination, a full queue or an unreachable Collector can cause loss. The SDK has no durable queue, and flush cannot recover already lost records.
+Trace and log batches use in-process queues; metrics aggregate and export periodically. Abrupt termination, a full queue or an unreachable Collector can cause loss. The SDK has no durable queue, and flush cannot recover already lost records. An exporter retry, flush, or a persistent queue downstream of the Collector cannot guarantee delivery while the Collector is unreachable or across an application restart. The SDK has no local replay; deployments requiring durable delivery need a separately designed and tested local forwarding path.
 
 ## Common symptoms
 
@@ -39,3 +39,9 @@ The standard A2A client streaming API propagates context only; the overload acce
 ## A2A-T model usage
 
 The application is responsible for associating A2A-T model usage with the correct A2A span and keeping it separate from Agent token metrics. Record usage only when the provider reports it; an upstream zero may stand for missing usage.
+
+## Diagnostics and recorded exceptions
+
+Rejected structured signals and general logs produce a local diagnostic warning with a fixed `reason` code. These warnings omit caller-supplied names, attribute values, bodies and exception messages, and do not establish that a log exporter is operational. `logRecord` is a general OpenTelemetry log API; its attributes follow general-log value rules rather than the structured signal whitelist.
+
+Exception events contain the exception type and message; `ObservationSpan.error` does not export stack traces. Recorded values may contain sensitive content, so callers should avoid passing it.
