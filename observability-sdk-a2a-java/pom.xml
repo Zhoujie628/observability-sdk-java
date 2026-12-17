@@ -14,7 +14,7 @@
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <a2a.version>1.2.0.Final</a2a.version>
-    <otel.version>1.68.0</otel.version>
+    <otel.version>1.69.0</otel.version>
     <junit.version>5.11.4</junit.version>
   </properties>
   <dependencies>
