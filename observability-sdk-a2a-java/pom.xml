@@ -19,7 +19,7 @@
   </properties>
   <dependencies>
     <dependency>
-      <groupId>net.openan</groupId><artifactId>observability-sdk</artifactId><version>${project.version}</version>
+      <groupId>net.openan</groupId><artifactId>observability-sdk</artifactId><version>${revision}</version>
     </dependency>
     <dependency>
       <groupId>org.a2aproject.sdk</groupId><artifactId>a2a-java-sdk-client-transport-spi</artifactId><version>${a2a.version}</version>
@@ -36,6 +36,9 @@
   </dependencies>
   <build>
     <resources>
+      <resource>
+        <directory>src/main/resources</directory>
+      </resource>
       <resource>
         <directory>${project.basedir}/..</directory>
         <includes>
