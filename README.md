@@ -32,7 +32,7 @@ The following source POM combination is the baseline for building this repositor
 
 | Module | Source version | Direct dependency / build requirement |
 |---|---|---|
-| Core SDK | `1.0.0-SNAPSHOT` | JDK 17+, OpenTelemetry 1.68.0 |
+| Core SDK | `1.0.0-SNAPSHOT` | JDK 17+, OpenTelemetry 1.69.0 |
 | A2A Java adapter | `1.0.0-SNAPSHOT` | matching core, A2A Java `1.2.0.Final` |
 | Log4j2 adapter | `1.0.0-SNAPSHOT` | matching core; application provides Log4j2 Core, source POM uses `2.26.1` |
 
