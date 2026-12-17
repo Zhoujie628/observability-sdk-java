@@ -2,7 +2,7 @@
 
 [English](../en/api-reference.md) · [开发指南](开发指南.md)
 
-本文档对应当前 `0.1.0-SNAPSHOT` API。运行环境要求为 JDK 17 及以上。
+本文档对应当前 `1.0.0-SNAPSHOT` API。运行环境要求为 JDK 17 及以上。
 
 ## 包与入口
 
@@ -330,7 +330,7 @@ try (var scope = TraceContextPropagation.extractToCurrent(headers, getter);
 <dependency>
     <groupId>net.openan</groupId>
     <artifactId>observability-sdk-a2a-java</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>1.0.0-SNAPSHOT</version>
 </dependency>
 ```
 

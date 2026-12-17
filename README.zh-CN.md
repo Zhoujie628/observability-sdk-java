@@ -6,6 +6,8 @@
 
 异步任务可用 `TraceContextPropagation.capture()` 和 `wrap(context, task)` 传播当前上下文，也可包装 Executor，在任务提交时捕获上下文。跨进程或长周期任务需要由应用把 W3C 请求头与任务标识一起保存、传递和恢复；SDK 不负责任务存储、Webhook 身份认证或业务任务匹配。Webhook 没有对应上下文时，SDK 无法自动把它接回早先的 Trace。
 
+对于长周期任务，`TaskTraceContext.capture(Context.current())` 返回可选的有效载体。把 `headers()` 与任务一起保存，并在恢复同一个已认证任务后用 `TaskTraceContext.fromHeaders(storedHeaders)` 恢复；载体只包含 W3C `traceparent` 和（存在时的）`tracestate`，不序列化 baggage 或凭据。宿主应对这两个字段应用访问控制与保留策略，因为厂商的 tracestate 可能包含敏感信息。无效或缺失的载体返回空，不会继承无关的工作线程上下文。该 API 不提供存储、过期、任务授权、重放、流程恢复或恰好一次投递；这些仍由任务框架负责。
+
 结构化信号和通用日志被拒绝时，SDK 会输出固定原因码，不包含调用方提供的信号名、属性值、正文或异常消息。`logRecord` 是通用 OpenTelemetry 日志接口，属性按通用日志规则处理，不使用结构化信号白名单。异常事件包含异常类型和消息；`ObservationSpan.error` 不导出堆栈。记录的内容可能包含敏感信息，调用方应避免传入此类信息。
 
 Trace 和 Log 的批处理队列位于内存中。导出重试、`flush()` 或 Collector 下游的持久队列不能保证 Collector 不可达期间或应用重启后的数据送达；SDK 目前没有本地持久队列或重放。
@@ -43,11 +45,11 @@ Trace 和 Log 的批处理队列位于内存中。导出重试、`flush()` 或 C
 
 | 模块 | 源码版本 | 直接依赖 / 构建条件 |
 |---|---|---|
-| 核心 SDK | `0.1.0-SNAPSHOT` | JDK 17+、OpenTelemetry 1.68.0 |
-| A2A Java 适配器 | `0.1.0-SNAPSHOT` | 同版本核心、A2A Java `1.2.0.Final` |
-| Log4j2 适配器 | `0.1.0-SNAPSHOT` | 同版本核心；应用提供 Log4j2 Core，源码 POM 使用 `2.25.3` |
+| 核心 SDK | `1.0.0-SNAPSHOT` | JDK 17+、OpenTelemetry 1.68.0 |
+| A2A Java 适配器 | `1.0.0-SNAPSHOT` | 同版本核心、A2A Java `1.2.0.Final` |
+| Log4j2 适配器 | `1.0.0-SNAPSHOT` | 同版本核心；应用提供 Log4j2 Core，源码 POM 使用 `2.25.3` |
 
-截至 2026-12-08，Maven Central 的 `net.openan:observability-sdk` 元数据列出 `0.0.1-rc.1`；当时的适配器坐标的元数据返回 404。发布状态可能变化，请在消费前核对仓库；不能假设 `main` 的功能已进入已发布包。
+本次提交准备 26-winter `1.0.0` 发布；推送 `v1.0.0` 标签会运行发布流程，从根 POM 发布核心 `net.openan:observability-sdk`。两个适配器使用独立 Maven POM，不由该流程发布。截至 2026-12-17，Maven Central 核心元数据为 `0.0.1-rc.1`，适配器坐标返回 404；发布状态可能变化，请在消费前核对仓库。源码 revision `1.0.0-SNAPSHOT` 是开发坐标，不是更新的正式版本。
 
 根目录的 Maven 构建只包含核心 SDK。使用源码时先执行 `mvn -B -ntp install`，再分别在所需适配器目录执行 `mvn -B -ntp clean verify` 或 `install`。适配器和消费方工程的构建成功只证明依赖可编译和其测试通过；实际 Collector、框架运行及下游存储仍需分别验证。
 
@@ -77,11 +79,11 @@ mvn -B -ntp clean install
 <dependency>
     <groupId>net.openan</groupId>
     <artifactId>observability-sdk</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>1.0.0-SNAPSHOT</version>
 </dependency>
 ```
 
-`examples/collector-config.yaml` 同时接收 Trace、Metric 和 Log，并输出到 Collector 日志，适合本地检查数据结构。生产环境只需将三个 pipeline 的 exporter 替换为实际存储或转发目标。
+`mvn -B -ntp clean install` 构建当前源码版本 `1.0.0-SNAPSHOT`；使用已发布的 `1.0.0` 构件时，请把依赖版本改为 `1.0.0`。`examples/collector-config.yaml` 同时接收 Trace、Metric 和 Log，并输出到 Collector 日志，适合本地检查数据结构。生产环境只需将三个 pipeline 的 exporter 替换为实际存储或转发目标。
 
 ## 接入方式
 

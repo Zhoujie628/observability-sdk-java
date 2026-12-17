@@ -35,7 +35,15 @@ docker compose ps
 
 此 Compose 环境不包含 Grafana、OpenSearch Dashboards、Langfuse 和可观测 Portal。Thanos Query 仅连接 Sidecar；该环境未部署 Store Gateway，不能通过对象存储查询历史数据块。
 
-Prometheus 保留 48 小时指标。Prometheus、Thanos 对象存储和 OpenSearch 使用命名 Docker 卷；普通 Compose 停止不会清除数据。
+Prometheus 保留一年指标。Prometheus、Thanos 对象存储和 OpenSearch 使用命名 Docker 卷；普通 Compose 停止不会清除数据。
+
+## 指数直方图
+
+Java SDK 默认使用显式桶。要导出指数直方图，请在启动应用前设置
+`OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION=base2_exponential_bucket_histogram`。
+该存储栈在 Prometheus 3.7.3 中启用原生直方图。指数直方图需要支持原生直方图的查询和消费端；
+现有的 `_bucket`、`_sum` 和 `_count` 查询无法读取它们。更改部署前先备份现有数据并更新所有消费端。
+迁移期间，经典数据和指数数据不能合并为同一个桶分布。
 
 ## 发送观测数据
 
@@ -130,3 +138,18 @@ docker compose down
 ```powershell
 docker compose down -v
 ```
+
+## 实验性服务级指标窗口
+
+隔离评估时可使用 `docker compose -f compose.yaml -f compose.metrics-window.yaml up -d`。
+该命令把 Collector 切换为 Contrib 0.139.0。数据点属性 `otel_start_ns`、`otel_metric_kind` 和
+`otel_metric_unit` 为保留字段：对于符合条件的累计单调和、经典与指数直方图以及 gauge，入站值会被移除并替换。
+空单位表示为 `__empty__`。这会增加时间序列基数，不建立投递完整性，也尚未针对生产部署验证。
+
+该可选 overlay 还会抓取 Collector 内部遥测，并为指标导出失败、队列拒绝和 Collector 监控不可用暴露 Prometheus 告警。
+在 `http://127.0.0.1:19090/alerts` 查看告警；如需通知，请另行配置 Alertmanager。导出失败计数可能包含可重试失败，
+监控也可能漏掉两次抓取之间或重启期间的失败。告警状态清除不能证明端到端送达，也无法捕获 SDK 导出前丢失的指标；
+因此缺少更强证据时，窗口结果仍不完整。
+
+服务级窗口查询需要原生直方图样本。查询直方图窗口前，请启用 SDK 的指数直方图聚合和 Prometheus 原生直方图摄取。
+该查询目前返回 count、sum 和平均值，不聚合直方图桶。

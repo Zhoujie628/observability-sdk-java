@@ -2,7 +2,7 @@
 
 [简体中文](../zh/API参考.md) · [Development Guide](development-guide.md)
 
-This reference describes the public API in the current `0.1.0-SNAPSHOT` build. It requires JDK 17 or later.
+This reference describes the public API in the current `1.0.0-SNAPSHOT` build. It requires JDK 17 or later.
 
 ## Package and entry point
 
@@ -328,7 +328,7 @@ the matching released version when consuming published artifacts:
 <dependency>
     <groupId>net.openan</groupId>
     <artifactId>observability-sdk-a2a-java</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>1.0.0-SNAPSHOT</version>
 </dependency>
 ```
 

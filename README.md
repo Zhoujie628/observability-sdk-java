@@ -1,6 +1,8 @@
 # OpenAN Observability SDK for Java
 
-### Context propagation and validation diagnostics
+English | [简体中文](README.zh-CN.md)
+
+A Java observability SDK for OpenAN applications. Instrument A2A-T collaboration, workflow orchestration, and agent execution through one API. The SDK converts traces, metrics, and logs to OpenTelemetry data and exports them to an OpenTelemetry Collector over OTLP.
 
 Use `TraceContextPropagation.capture()` and `wrap(context, task)` for asynchronous work, or wrap an `Executor` to capture context at submission. For callbacks or long-running tasks, inject the captured context into a carrier and persist or transmit the W3C headers with the task; the receiving process can call `extract(carrier, getter)` and make the result current. The application remains responsible for securely associating that carrier with the task and for propagating it through its transport. A webhook with no matching context cannot be automatically attached to an earlier trace.
 
@@ -11,10 +13,6 @@ Rejected structured signals and general logs produce a local diagnostic warning 
 Exception events contain the exception type and message; stack traces are not exported through `ObservationSpan.error`. Recorded values may contain sensitive content, so callers should avoid passing it.
 
 Trace and log batch queues are in memory. An exporter retry, flush, or a persistent queue in a downstream Collector does not guarantee delivery while the Collector itself is unreachable or across an application restart. The SDK does not currently implement a durable local queue or replay; deployments requiring that guarantee need a separately designed and tested local durable forwarding path.
-
-English | [简体中文](README.zh-CN.md)
-
-A Java observability SDK for OpenAN applications. Instrument A2A-T collaboration, workflow orchestration, and agent execution through one API. The SDK converts traces, metrics, and logs to OpenTelemetry data and exports them to an OpenTelemetry Collector over OTLP.
 
 ```text
 Application code ──> Observability SDK ──> OpenTelemetry SDK ──OTLP──> Collector
@@ -47,11 +45,11 @@ The following source POM combination is the baseline for building this repositor
 
 | Module | Source version | Direct dependency / build requirement |
 |---|---|---|
-| Core SDK | `0.1.0-SNAPSHOT` | JDK 17+, OpenTelemetry 1.68.0 |
-| A2A Java adapter | `0.1.0-SNAPSHOT` | matching core, A2A Java `1.2.0.Final` |
-| Log4j2 adapter | `0.1.0-SNAPSHOT` | matching core; application provides Log4j2 Core, source POM uses `2.25.3` |
+| Core SDK | `1.0.0-SNAPSHOT` | JDK 17+, OpenTelemetry 1.68.0 |
+| A2A Java adapter | `1.0.0-SNAPSHOT` | matching core, A2A Java `1.2.0.Final` |
+| Log4j2 adapter | `1.0.0-SNAPSHOT` | matching core; application provides Log4j2 Core, source POM uses `2.25.3` |
 
-On 2026-12-08, Maven Central metadata for `net.openan:observability-sdk` listed `0.0.1-rc.1`, while metadata for the adapter coordinates returned 404. Publication status can change; check the repository before consuming an artifact. Source on `main` is not evidence that a feature is in a published release.
+This commit prepares `1.0.0` for the 26-winter release. Pushing the `v1.0.0` tag runs the release workflow, which publishes the core `net.openan:observability-sdk` artifact from the root POM; the two adapters are independent Maven POMs and are not published by that workflow. As of 2026-12-17, Maven Central metadata lists `0.0.1-rc.1` for the core artifact, while the adapter coordinates return 404. Publication status can change; check the repository before consuming an artifact. Source revision `1.0.0-SNAPSHOT` is a development coordinate, not a newer release.
 
 The root Maven build includes only the core SDK. For source development, run `mvn -B -ntp install` at the root, then `mvn -B -ntp clean verify` or `install` in each required adapter directory. A successful adapter or consumer build proves compilation and its tests, not behavior with a real Collector, application framework, or storage backend.
 
@@ -81,11 +79,11 @@ mvn -B -ntp clean install
 <dependency>
     <groupId>net.openan</groupId>
     <artifactId>observability-sdk</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>1.0.0-SNAPSHOT</version>
 </dependency>
 ```
 
-`examples/collector-config.yaml` receives traces, metrics, and logs and prints them in the Collector output, which is useful for inspecting local data. For production, replace the exporter in each pipeline with the required storage or forwarding target.
+`mvn -B -ntp clean install` builds the current source version `1.0.0-SNAPSHOT`; when consuming the published `1.0.0` artifact, use `1.0.0` as the dependency version. `examples/collector-config.yaml` receives traces, metrics, and logs and prints them in the Collector output, which is useful for inspecting local data. For production, replace the exporter in each pipeline with the required storage or forwarding target.
 
 ## Instrument an application
 
@@ -253,6 +251,8 @@ var traceBatch = BatchConfig.builder()
     .exportTimeout(Duration.ofSeconds(15))
     .build();
 ```
+
+## Optional integrations
 
 Optional integrations use separate Maven POMs and are not included in the core artifact:
 

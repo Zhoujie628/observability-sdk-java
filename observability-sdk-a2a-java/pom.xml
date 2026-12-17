@@ -7,10 +7,10 @@
   <version>${revision}</version>
   <name>OpenAN Observability SDK A2A Java integration</name>
   <properties>
-    <revision>0.1.0-SNAPSHOT</revision>
+    <revision>1.0.0-SNAPSHOT</revision>
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <observability.version>0.1.0-SNAPSHOT</observability.version>
+    <observability.version>1.0.0-SNAPSHOT</observability.version>
     <a2a.version>1.2.0.Final</a2a.version>
     <otel.version>1.68.0</otel.version>
     <junit.version>5.11.4</junit.version>

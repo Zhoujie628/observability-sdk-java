@@ -16,10 +16,10 @@ mvn -B -ntp -Pexamples clean verify
 
 The build checks dependency upper bounds, source hygiene, unit tests, examples, source/Javadoc artifacts, and the packaged signal-definition YAML files.
 
-For API compatibility after the first released version:
+For API compatibility after `1.0.0` is published:
 
 ```powershell
-mvn -B -ntp -Papi-compatibility '-Dapi.baseline.version=0.1.0' verify
+mvn -B -ntp -Papi-compatibility '-Dapi.baseline.version=1.0.0' verify
 ```
 
 ## API and signal-definition changes

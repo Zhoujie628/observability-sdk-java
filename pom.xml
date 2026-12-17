@@ -13,7 +13,7 @@
   <url>https://github.com/project-openan/observability-sdk-java</url>
 
   <properties>
-    <revision>0.1.0-SNAPSHOT</revision>
+    <revision>1.0.0-SNAPSHOT</revision>
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <otel.version>1.68.0</otel.version>
