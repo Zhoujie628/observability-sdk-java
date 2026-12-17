@@ -344,10 +344,6 @@ A2A Java 1.2 的标准流式方法没有完成阶段。包装器只在这些方�
 
 `ObservedHttpHandler` 面向 JDK `HttpServer`，目前只支持同步 `SendMessage`，不采集流式响应和 Task 生命周期。
 
-### A2A-T LLM Token 用量
-
-`observability-sdk-a2at-llm` 提供 `ObservedLlmClient`。它不记录 Agent Token 指标。仅当输入和输出计数都存在且非负时，可选的 `BiConsumer<Long, Long>` 监听器才收到两者；应用负责将用量关联到相应 A2A Span 和生命周期。包装器保留原始响应，向上传播提供方异常，忽略监听器异常。A2A-T 在提供方未返回 Usage 时可能填入零，因此零值不能证明提供方确实报告了用量。现有构造参数为兼容性保留。
-
 ### Log4j2 桥接
 
 `observability-sdk-log4j2` 提供 `OpenanObservabilityLog4j2Appender.create(...)`。将它注册到 Log4j2，并指定 Marker 和有效的结构化日志名；不带该 Marker 的日志会被忽略。Appender 将普通 MDC 内容复制为属性，并映射 Log4j2 日志级别。它会从属性中移除 MDC `traceId`、`spanId`；`create` 保留 MDC 优先的关联方式。`createGeneral(...)` 使用通用日志规则，并优先使用有效的当前 OTel 上下文。

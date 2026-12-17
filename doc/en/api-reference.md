@@ -354,10 +354,6 @@ request so application code can add allowlisted attributes; treat it as borrowed
 `ObservedHttpHandler` supports only synchronous `SendMessage` on JDK `HttpServer`. It does not instrument streaming
 responses or the Task lifecycle.
 
-### A2A-T LLM token usage
-
-`observability-sdk-a2at-llm` provides `ObservedLlmClient`. It does not record Agent token metrics. The optional `BiConsumer<Long, Long>` listener receives input and output counts only when both are present and non-negative. The caller must associate these counts with the appropriate A2A span and lifecycle. The delegate response is unchanged; provider errors propagate and listener errors are ignored. A2A-T may substitute zero for missing provider usage, so a returned zero is not proof of reported usage. The existing constructor arguments remain required for compatibility.
-
 ### Log4j2 bridge
 
 `observability-sdk-log4j2` provides `OpenanObservabilityLog4j2Appender.create(...)`. Register it with Log4j2 and choose

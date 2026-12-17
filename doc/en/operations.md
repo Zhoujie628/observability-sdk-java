@@ -38,4 +38,4 @@ The standard A2A client streaming API propagates context only; the overload acce
 
 ## A2A-T model usage
 
-`ObservedLlmClient` does not record Agent token metrics. Its optional listener receives usage only when both input and output are present and non-negative; the application chooses when to associate them with the relevant A2A span. An upstream zero may stand for missing usage, so it is not proof of actual provider usage. Application Agent model usage should still be recorded from the real provider response. Check the deployed dependency and duplicate counting when upgrading.
+The application is responsible for associating A2A-T model usage with the correct A2A span and keeping it separate from Agent token metrics. Record usage only when the provider reports it; an upstream zero may stand for missing usage.

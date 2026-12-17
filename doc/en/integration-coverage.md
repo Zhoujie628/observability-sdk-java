@@ -10,11 +10,10 @@ This describes the SDK and its optional modules; it does not guarantee availabil
 | A2A client streams | In addition, provide actual completion for each stream call | Overload with completion records stream, event, end and duration | Ordinary API propagates context only; complete the stage on success, failure, cancellation and timeout |
 | A2A Java 1.2 server | Wrap each `RequestHandler` and supply real inbound-header extraction | SERVER spans and available IDs; Publisher events, completion, error and cancellation | Unary span measures handler call; propagate context to async executors; unsubscribed or unterminated streams cannot be ended automatically |
 | JDK `HttpServer` | Wrap each supported `SendMessage` handler | Synchronous SERVER span and inbound W3C context | No streams, async task completion or HTTP status; avoid duplicate RequestHandler instrumentation |
-| A2A-T `LLMClient` | Wrap each client and supply actual provider, operation and modality | An optional listener receives complete, non-negative input and output usage from successful `structured()` responses | No Agent token metrics or LLM span; the application associates usage with the appropriate A2A span and lifecycle; zero returned for absent provider usage cannot be distinguished from a real zero |
 | Log4j2 | Register an Appender per target logger configuration and choose Marker and event name | Matching logs, level and context; general mode also preserves timestamp and accepts ordinary MDC | `create` validates structured signals and retains MDC-first correlation; `createGeneral` uses general-log rules and prefers current context; applications control sensitive data |
 | Workflow / custom agent | Integrate the core API into the application or its execution framework | Conversion and validation of supplied Workflow, Step, Agent and Substep signals | This repository does not automatically detect all frameworks; verify any integration and field sources for the deployed version |
 
-See [A2A](../../observability-sdk-a2a-java/README.md), [LLM](../../observability-sdk-a2at-llm/README.md) and [Log4j2](../../observability-sdk-log4j2/README.md) for exact APIs and stream boundaries. General logs use general-log rules rather than the structured business-signal allowlist.
+See [A2A](../../observability-sdk-a2a-java/README.md) and [Log4j2](../../observability-sdk-log4j2/README.md) for exact APIs and stream boundaries. General logs use general-log rules rather than the structured business-signal allowlist.
 
 ## Choose and verify an integration
 
@@ -57,4 +56,4 @@ For example, run `git show --numstat 3b4f87a -- complaint-observability-demo` in
 3. Exercise real success, failure, async and applicable stream paths; inspect signal counts, fields, units, status, trace IDs and parent relationships at the Collector.
 4. Compare application execution records with telemetry, check local rejection logs, and record integration time and limitations using distinct run IDs.
 
-Repository adapter tests cover A2A unary, streams and context, and LLM missing, partial and zero usage. The independent consumer emits synthetic data and is not evidence that a real A2A, Workflow or LLM integration has been completed.
+Repository adapter tests cover A2A unary calls, streams and context. The independent consumer emits synthetic data and is not evidence that a real A2A, Workflow or LLM integration has been completed.
