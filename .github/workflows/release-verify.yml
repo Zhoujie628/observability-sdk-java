@@ -79,13 +79,15 @@ jobs:
           mvn -B -ntp -Pexamples -Drevision="${VERSION}" clean verify
           mvn -B -ntp -Prelease -DskipTests -Drevision="${VERSION}" verify \
             -Dgpg.executable=gpg -Dgpg.keyname="${SIGNING_KEY_ID}"
-          for artifact in "target/observability-sdk-${VERSION}.jar" \
-                          "target/observability-sdk-${VERSION}-sources.jar" \
-                          "target/observability-sdk-${VERSION}-javadoc.jar" \
-                          "target/observability-sdk-${VERSION}.pom"; do
-            test -f "${artifact}" || { echo "Missing artifact: ${artifact}"; exit 1; }
-            test -f "${artifact}.asc" || { echo "Missing signature: ${artifact}.asc"; exit 1; }
-            gpg --verify "${artifact}.asc" "${artifact}"
+          for module in observability-sdk observability-sdk-a2a-java observability-sdk-log4j2; do
+            for artifact in "${module}/target/${module}-${VERSION}.jar" \
+                            "${module}/target/${module}-${VERSION}-sources.jar" \
+                            "${module}/target/${module}-${VERSION}-javadoc.jar" \
+                            "${module}/target/${module}-${VERSION}.pom"; do
+              test -f "${artifact}" || { echo "Missing artifact: ${artifact}"; exit 1; }
+              test -f "${artifact}.asc" || { echo "Missing signature: ${artifact}.asc"; exit 1; }
+              gpg --verify "${artifact}.asc" "${artifact}"
+            done
           done
 
       - name: Confirm no publication command was run

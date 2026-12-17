@@ -53,7 +53,7 @@ Java SDK 默认使用显式桶。要导出指数直方图，请在启动应用�
 $env:OTEL_EXPORTER_OTLP_PROTOCOL = 'grpc'
 $env:OTEL_EXPORTER_OTLP_ENDPOINT = 'http://localhost:14317'
 $runId = 'a2at-local-storage'
-mvn -B -ntp -Pexamples test-compile exec:java '-Dexec.classpathScope=test' '-Dexec.mainClass=net.openan.observability.example.ExtensionsExample' "-Dexec.args=$runId" '-Dexec.cleanupDaemonThreads=false'
+mvn -B -ntp -Pexamples -pl observability-sdk test-compile exec:java '-Dexec.classpathScope=test' '-Dexec.mainClass=net.openan.observability.example.ExtensionsExample' "-Dexec.args=$runId" '-Dexec.cleanupDaemonThreads=false'
 ```
 
 独立消费者程序和各自的 service.name 见 [consumer-smoke 使用说明](../../consumer-smoke/README.zh-CN.md)。

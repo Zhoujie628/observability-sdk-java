@@ -24,13 +24,13 @@ Trace 和 Log 的批处理队列位于内存中。导出重试、`flush()` 或 C
 
 | 分类 | Trace | Metric | Log | 定义文件 |
 |---|---|---|---|---|
-| A2A / A2A-T | A2A 消息、任务和流式调用；四种 A2A-T 扩展 | 2 项 A2A 指标、7 项 A2A-T 指标 | `message` | [`a2at.yaml`](src/main/resources/observability/zh/a2at.yaml) |
-| Workflow | `workflow`、`step.<name>` | `workflow.duration`、`workflow.count`、`step.duration`、`step.count` | Workflow 与 Step 事件 | [`workflow.yaml`](src/main/resources/observability/zh/workflow.yaml) |
-| Agent | `substep.<name>` | `substep.duration`、`substep.count`、`gen_ai.client.inference.usage.input_tokens` / `output_tokens` | Agent 生命周期与 Substep 事件 | [`agent.yaml`](src/main/resources/observability/zh/agent.yaml) |
+| A2A / A2A-T | A2A 消息、任务和流式调用；四种 A2A-T 扩展 | 2 项 A2A 指标、7 项 A2A-T 指标 | `message` | [`a2at.yaml`](observability-sdk/src/main/resources/observability/zh/a2at.yaml) |
+| Workflow | `workflow`、`step.<name>` | `workflow.duration`、`workflow.count`、`step.duration`、`step.count` | Workflow 与 Step 事件 | [`workflow.yaml`](observability-sdk/src/main/resources/observability/zh/workflow.yaml) |
+| Agent | `substep.<name>` | `substep.duration`、`substep.count`、`gen_ai.client.inference.usage.input_tokens` / `output_tokens` | Agent 生命周期与 Substep 事件 | [`agent.yaml`](observability-sdk/src/main/resources/observability/zh/agent.yaml) |
 
 三份 YAML 均包含版本、属性类型、信号名称、指标维度和必填属性。调整标准时修改对应 YAML 并递增 `version`；SDK 在导出前按信号名称和属性白名单校验输入。
 
-运行时加载 `src/main/resources/observability/zh/` 下的定义；`observability/en/` 下的英文文件仅供参考。修改信号时要同步更新运行时定义和英文参考文件，并递增 `version`。
+运行时加载 `observability-sdk/src/main/resources/observability/zh/` 下的定义；`observability/en/` 下的英文文件仅供参考。修改信号时要同步更新运行时定义和英文参考文件，并递增 `version`。
 
 其中 `extension.name` 是 A2A-T 的分支字段：值为 `task-t`、`negotiation-t`、`notification-t` 或 `authorization-t` 时，分别使用该扩展定义的 Span 和 Log 属性白名单。其他属性只校验名称、类型、信号适用范围和必填性，不校验业务取值。
 
@@ -49,9 +49,9 @@ Trace 和 Log 的批处理队列位于内存中。导出重试、`flush()` 或 C
 | A2A Java 适配器 | `1.0.0-SNAPSHOT` | 同版本核心、A2A Java `1.2.0.Final` |
 | Log4j2 适配器 | `1.0.0-SNAPSHOT` | 同版本核心；应用提供 Log4j2 Core，源码 POM 使用 `2.25.3` |
 
-本次提交准备 26-winter `1.0.0` 发布；推送 `v1.0.0` 标签会运行发布流程，从根 POM 发布核心 `net.openan:observability-sdk`。两个适配器使用独立 Maven POM，不由该流程发布。截至 2026-12-17，Maven Central 核心元数据为 `0.0.1-rc.1`，适配器坐标返回 404；发布状态可能变化，请在消费前核对仓库。源码 revision `1.0.0-SNAPSHOT` 是开发坐标，不是更新的正式版本。
+本次提交准备 26-winter `1.0.0` 发布。根 POM（`observability-sdk-parent`，packaging `pom`）聚合三个模块：核心 `observability-sdk`、`observability-sdk-a2a-java` 和 `observability-sdk-log4j2`。推送 `v1.0.0` 标签会运行发布流程，发布这三个模块。截至 2026-12-17，Maven Central 核心元数据为 `0.0.1-rc.1`，适配器坐标返回 404；发布状态可能变化，请在消费前核对仓库。源码 revision `1.0.0-SNAPSHOT` 是开发坐标，不是更新的正式版本。
 
-根目录的 Maven 构建只包含核心 SDK。使用源码时先执行 `mvn -B -ntp install`，再分别在所需适配器目录执行 `mvn -B -ntp clean verify` 或 `install`。适配器和消费方工程的构建成功只证明依赖可编译和其测试通过；实际 Collector、框架运行及下游存储仍需分别验证。
+在仓库根目录执行 `mvn -B -ntp clean verify` 或 `install`，即可在一个 reactor 中构建并测试核心与两个适配器。`consumer-smoke` 仍是独立 Maven 应用，用于消费已安装的核心构件。模块或消费方构建成功只证明依赖可编译和其测试通过；实际 Collector、框架运行及下游存储仍需分别验证。
 
 各框架的自动采集范围、接入位置和成本记录方法见 [框架接入与覆盖](doc/zh/框架接入与覆盖.md)。
 
@@ -228,7 +228,7 @@ HTTP/Protobuf 填写 Collector 基地址，SDK 自动追加 `/v1/traces`、`/v1/
 
 ## 可选集成
 
-可选集成模块使用独立 Maven POM，核心 `observability-sdk` 不会自动安装或启用它们：
+可选集成模块位于同一个 Maven reactor 中，使用独立 POM，不会被核心 `observability-sdk` 自动打包或启用：
 
 - [`observability-sdk-a2a-java/`](observability-sdk-a2a-java/) 为 A2A Java 1.2 客户端 Transport 与服务端 RequestHandler 提供包装器。客户端自动采集同步操作、协议元数据和耗时，并注入 W3C 上下文；服务端包装器从应用提供的入站请求头提取上下文。A2A Java 1.2 的标准客户端流式接口没有完成回调，因此该接口只传播上下文，不创建不完整的流 Span；要采集客户端流，需要使用带真实完成阶段的重载。服务端流 Span 覆盖到 Publisher 终止，普通服务端 Span 只测量处理方法调用时间，不代表 A2A Task 已完成。
 - [`observability-sdk-log4j2/`](observability-sdk-log4j2/) 仅转发带指定 Marker 的日志。`create` 按结构化信号白名单校验 MDC；`createGeneral` 使用通用日志规则接收普通 MDC 字段，并优先使用当前 Trace 上下文。
@@ -245,7 +245,7 @@ HTTP/Protobuf 填写 Collector 基地址，SDK 自动追加 `/v1/traces`、`/v1/
 | [`examples/collector-auth-tls-config.yaml`](examples/collector-auth-tls-config.yaml) | TLS 与 Bearer Token 接收配置 |
 | [`deploy/local-storage/`](deploy/local-storage/) | 本地 Collector、Prometheus/Thanos、OpenSearch/Data Prepper 与 Jaeger 存储栈 |
 | [`consumer-smoke/`](consumer-smoke/) | 独立 Maven 消费应用 |
-| [`src/test/java/`](src/test/java/) | YAML 定义、字段校验、三类信号转换、OTLP 配置与导出失败测试 |
+| [`observability-sdk/src/test/java/`](observability-sdk/src/test/java/) | YAML 定义、字段校验、三类信号转换、OTLP 配置与导出失败测试 |
 
 运行完整测试：
 
@@ -259,7 +259,7 @@ mvn -B -ntp -Pexamples clean verify
 $env:OTEL_EXPORTER_OTLP_PROTOCOL = 'grpc'
 $env:OTEL_EXPORTER_OTLP_ENDPOINT = 'http://localhost:4317'
 $runId = 'a2at-extensions-local'
-mvn -B -ntp -Pexamples test-compile exec:java '-Dexec.classpathScope=test' '-Dexec.mainClass=net.openan.observability.example.ExtensionsExample' "-Dexec.args=$runId" '-Dexec.cleanupDaemonThreads=false'
+mvn -B -ntp -Pexamples -pl observability-sdk test-compile exec:java '-Dexec.classpathScope=test' '-Dexec.mainClass=net.openan.observability.example.ExtensionsExample' "-Dexec.args=$runId" '-Dexec.cleanupDaemonThreads=false'
 ```
 
 运行 Workflow 与 Agent 示例：
@@ -267,7 +267,7 @@ mvn -B -ntp -Pexamples test-compile exec:java '-Dexec.classpathScope=test' '-Dex
 ```powershell
 $env:OTEL_EXPORTER_OTLP_PROTOCOL = 'grpc'
 $env:OTEL_EXPORTER_OTLP_ENDPOINT = 'http://localhost:4317'
-mvn -B -ntp -Pexamples test-compile exec:java '-Dexec.classpathScope=test' '-Dexec.mainClass=net.openan.observability.example.WorkflowAgentExample' '-Dexec.args=local' '-Dexec.cleanupDaemonThreads=false'
+mvn -B -ntp -Pexamples -pl observability-sdk test-compile exec:java '-Dexec.classpathScope=test' '-Dexec.mainClass=net.openan.observability.example.WorkflowAgentExample' '-Dexec.args=local' '-Dexec.cleanupDaemonThreads=false'
 ```
 
 默认 JAR 不包含 `examples/` 中的类；`examples` profile 仅用于编译和运行这些本地样例。

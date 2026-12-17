@@ -19,7 +19,7 @@ observed.sendMessageStreaming(params, onEvent, onError, callContext, streamClose
 
 The overload records a client stream span, an event child span per received event, an end child span, and both operation and streaming durations. The span remains open until the completion stage finishes or a stream error is received. Task subscription has the equivalent overload. Ensure the stage is always completed; otherwise the stream span cannot be ended. Event handlers run with the event span current. Do not combine this integration with another client transport tracer for the same call unless duplicate spans are intended.
 
-This is an independent Maven module. Install the root SDK first, then run `mvn -B -ntp clean verify` in this directory.
+This adapter is a module in the root Maven reactor. From the repository root, run `mvn -B -ntp -pl observability-sdk-a2a-java -am clean verify` to build the core and adapter together, or run `mvn -B -ntp clean verify` in this directory after installing the reactor.
 
 ## Synchronous HTTP+JSON server handler
 

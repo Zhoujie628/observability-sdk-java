@@ -363,7 +363,7 @@ uses valid MDC IDs for correlation before the current context in the existing `c
 
 ## Signal name quick reference
 
-The runtime loads the complete allowlists, required attributes, types, and metric dimensions from the packaged YAML under `src/main/resources/observability/zh/`; the English YAML copies are reference files only.
+The runtime loads the complete allowlists, required attributes, types, and metric dimensions from the packaged YAML under `observability-sdk/src/main/resources/observability/zh/`; the English YAML copies are reference files only.
 
 | Category | Traces | Metrics | Logs |
 |---|---|---|---|

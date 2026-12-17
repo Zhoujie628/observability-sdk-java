@@ -54,12 +54,12 @@ Compared with 0.0.1-rc.1.
 - The `Release verification` workflow creates and verifies signed Maven artifacts without calling
   `deploy`.
 - The `Release to Maven Central` workflow remains tag-gated and is the only workflow that calls
-  `deploy`. It publishes the core `observability-sdk` artifact from the root POM; the two adapters
-  are independent Maven POMs and are not published by that workflow.
+  `deploy`. The root POM aggregates the core and both adapters, and the workflow publishes all three
+  modules in the reactor.
 
 ### Known limits
 
 - Signal YAML files are bundled in the SDK JAR. Updating a definition requires a new SDK build.
 - Sampling, retry, and batch queue settings use OpenTelemetry SDK defaults.
-- The two adapters are built and tested from source; Maven Central currently has no published
-  adapter coordinates.
+- Before v1.0.0 is published, Maven Central has no adapter coordinates; the tag workflow
+  publishes them together with the core artifact.

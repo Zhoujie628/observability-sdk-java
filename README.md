@@ -29,11 +29,11 @@ Application code ──> Observability SDK ──> OpenTelemetry SDK ──OTLP�
 
 | Category | Traces | Metrics | Logs | Definition |
 |---|---|---|---|---|
-| A2A / A2A-T | A2A messages, tasks, and streaming calls; four A2A-T extensions | 2 A2A metrics and 7 A2A-T metrics | `message` | [Runtime definition](src/main/resources/observability/zh/a2at.yaml) |
-| Workflow | `workflow`, `step.<name>` | `workflow.duration`, `workflow.count`, `step.duration`, `step.count` | Workflow and step events | [Runtime definition](src/main/resources/observability/zh/workflow.yaml) |
-| Agent | `substep.<name>` | `substep.duration`, `substep.count`, `gen_ai.client.inference.usage.input_tokens` / `output_tokens` | Agent lifecycle and substep events | [Runtime definition](src/main/resources/observability/zh/agent.yaml) |
+| A2A / A2A-T | A2A messages, tasks, and streaming calls; four A2A-T extensions | 2 A2A metrics and 7 A2A-T metrics | `message` | [Runtime definition](observability-sdk/src/main/resources/observability/zh/a2at.yaml) |
+| Workflow | `workflow`, `step.<name>` | `workflow.duration`, `workflow.count`, `step.duration`, `step.count` | Workflow and step events | [Runtime definition](observability-sdk/src/main/resources/observability/zh/workflow.yaml) |
+| Agent | `substep.<name>` | `substep.duration`, `substep.count`, `gen_ai.client.inference.usage.input_tokens` / `output_tokens` | Agent lifecycle and substep events | [Runtime definition](observability-sdk/src/main/resources/observability/zh/agent.yaml) |
 
-The runtime loads the definitions under `src/main/resources/observability/zh/`; the English copies under `observability/en/` are references only. Each runtime YAML defines its version, attribute types, signal names, metric dimensions, and required attributes. Update the runtime definition and its reference copy together, and increment its `version` when the signal definition changes. The SDK validates signal names and attribute allowlists before export.
+The runtime loads the definitions under `observability-sdk/src/main/resources/observability/zh/`; the English copies under `observability/en/` are references only. Each runtime YAML defines its version, attribute types, signal names, metric dimensions, and required attributes. Update the runtime definition and its reference copy together, and increment its `version` when the signal definition changes. The SDK validates signal names and attribute allowlists before export.
 
 `extension.name` is the A2A-T branching field. Its value—`task-t`, `negotiation-t`, `notification-t`, or `authorization-t`—selects the span and log attribute allowlist for that extension. Other attributes are validated by name, type, signal scope, and requiredness; business values are not constrained.
 
@@ -49,9 +49,9 @@ The following source POM combination is the baseline for building this repositor
 | A2A Java adapter | `1.0.0-SNAPSHOT` | matching core, A2A Java `1.2.0.Final` |
 | Log4j2 adapter | `1.0.0-SNAPSHOT` | matching core; application provides Log4j2 Core, source POM uses `2.25.3` |
 
-This commit prepares `1.0.0` for the 26-winter release. Pushing the `v1.0.0` tag runs the release workflow, which publishes the core `net.openan:observability-sdk` artifact from the root POM; the two adapters are independent Maven POMs and are not published by that workflow. As of 2026-12-17, Maven Central metadata lists `0.0.1-rc.1` for the core artifact, while the adapter coordinates return 404. Publication status can change; check the repository before consuming an artifact. Source revision `1.0.0-SNAPSHOT` is a development coordinate, not a newer release.
+This commit prepares `1.0.0` for the 26-winter release. The root POM (`observability-sdk-parent`, packaging `pom`) aggregates three modules: the core `observability-sdk`, `observability-sdk-a2a-java`, and `observability-sdk-log4j2`. Pushing the `v1.0.0` tag runs the release workflow, which publishes all three modules. As of 2026-12-17, Maven Central metadata lists `0.0.1-rc.1` for the core artifact and the adapter coordinates return 404. Publication status can change; check the repository before consuming an artifact. Source revision `1.0.0-SNAPSHOT` is a development coordinate, not a newer release.
 
-The root Maven build includes only the core SDK. For source development, run `mvn -B -ntp install` at the root, then `mvn -B -ntp clean verify` or `install` in each required adapter directory. A successful adapter or consumer build proves compilation and its tests, not behavior with a real Collector, application framework, or storage backend.
+Run `mvn -B -ntp clean verify` or `install` at the repository root to build and test the core and both adapters in one reactor. `consumer-smoke` remains an independent Maven application that consumes the installed core artifact. A successful module or consumer build proves compilation and its tests, not behavior with a real Collector, application framework, or storage backend.
 
 See [integration coverage](doc/en/integration-coverage.md) for framework boundaries, integration locations and a method for measuring adoption cost.
 
@@ -254,7 +254,7 @@ var traceBatch = BatchConfig.builder()
 
 ## Optional integrations
 
-Optional integrations use separate Maven POMs and are not included in the core artifact:
+Optional integrations are separate modules in the same Maven reactor and are not packaged in the core artifact:
 
 - [`observability-sdk-a2a-java`](observability-sdk-a2a-java/) wraps A2A Java 1.2 client transports and server request handlers. It collects synchronous protocol calls and propagates W3C context. Server headers must be supplied by the host framework. The standard client streaming API has no completion callback, so it only propagates context; the overload that accepts the real transport completion stage records the full stream. Server stream spans end with the publisher; unary server spans measure handler invocation, not task completion.
 - [`observability-sdk-log4j2`](observability-sdk-log4j2/) forwards events with a configured Marker. `create` validates structured signal attributes and prefers valid MDC IDs; `createGeneral` accepts ordinary MDC fields and prefers a valid current context.
@@ -271,7 +271,7 @@ The independent consumer and local storage instructions are available in both la
 | [`examples/collector-auth-tls-config.yaml`](examples/collector-auth-tls-config.yaml) | TLS and Bearer Token receiver configuration |
 | [`deploy/local-storage/`](deploy/local-storage/) | Local Collector, Prometheus/Thanos, OpenSearch/Data Prepper, and Jaeger storage stack |
 | [`consumer-smoke/`](consumer-smoke/) | Independent Maven consumer application |
-| [`src/test/java/`](src/test/java/) | YAML definitions, validation, all three signal types, OTLP configuration, and export-failure tests |
+| [`observability-sdk/src/test/java/`](observability-sdk/src/test/java/) | YAML definitions, validation, all three signal types, OTLP configuration, and export-failure tests |
 
 Run the full test suite:
 
@@ -285,7 +285,7 @@ Run the four A2A-T extension examples:
 $env:OTEL_EXPORTER_OTLP_PROTOCOL = 'grpc'
 $env:OTEL_EXPORTER_OTLP_ENDPOINT = 'http://localhost:4317'
 $runId = 'a2at-extensions-local'
-mvn -B -ntp -Pexamples test-compile exec:java '-Dexec.classpathScope=test' '-Dexec.mainClass=net.openan.observability.example.ExtensionsExample' "-Dexec.args=$runId" '-Dexec.cleanupDaemonThreads=false'
+mvn -B -ntp -Pexamples -pl observability-sdk test-compile exec:java '-Dexec.classpathScope=test' '-Dexec.mainClass=net.openan.observability.example.ExtensionsExample' "-Dexec.args=$runId" '-Dexec.cleanupDaemonThreads=false'
 ```
 
 Run the Workflow and Agent example:
@@ -293,7 +293,7 @@ Run the Workflow and Agent example:
 ```powershell
 $env:OTEL_EXPORTER_OTLP_PROTOCOL = 'grpc'
 $env:OTEL_EXPORTER_OTLP_ENDPOINT = 'http://localhost:4317'
-mvn -B -ntp -Pexamples test-compile exec:java '-Dexec.classpathScope=test' '-Dexec.mainClass=net.openan.observability.example.WorkflowAgentExample' '-Dexec.args=local' '-Dexec.cleanupDaemonThreads=false'
+mvn -B -ntp -Pexamples -pl observability-sdk test-compile exec:java '-Dexec.classpathScope=test' '-Dexec.mainClass=net.openan.observability.example.WorkflowAgentExample' '-Dexec.args=local' '-Dexec.cleanupDaemonThreads=false'
 ```
 
 The default JAR does not contain classes under `examples/`; the `examples` profile only compiles and runs those local examples.
